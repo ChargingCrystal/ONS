@@ -57,6 +57,7 @@ export const photoResponseSchema = z.object({
   created_at: timestamp,
 })
 
+/** HTTP 200 after the database probe succeeds. See healthUnavailableResponseSchema for HTTP 503. */
 export const healthResponseSchema = z.object({ status: z.literal('ok') })
 const displayName = z.string().trim().min(1).max(60)
 export const updateProfileRequestSchema = z.strictObject({ display_name: displayName })

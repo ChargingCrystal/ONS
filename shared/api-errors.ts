@@ -16,5 +16,11 @@ export const apiErrorResponseSchema = z.object({
   data: z.object({ code: apiErrorCodeSchema }),
 })
 
+export const healthUnavailableResponseSchema = apiErrorResponseSchema.extend({
+  statusCode: z.literal(503),
+  data: z.object({ code: z.literal(apiErrorCodeSchema.enum.internal) }),
+})
+
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>
+export type HealthUnavailableResponse = z.infer<typeof healthUnavailableResponseSchema>

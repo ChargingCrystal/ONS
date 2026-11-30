@@ -405,6 +405,79 @@ describe('deleting a date', () => {
   })
 })
 
+describe('filtering by category', () => {
+  const FILTER = 'Nach Kategorie filtern'
+
+  async function openMixed() {
+    dates.seed([
+      aDate(1, { title: 'Picknick', category: 'walk' }),
+      aDate(2, { title: 'Kinoabend', category: 'movie' }),
+    ])
+    return await openWith('Kinoabend')
+  }
+
+  test('offers all categories and each single one', async () => {
+    const page = await openMixed()
+
+    const options = field(page, FILTER).findAll('option')
+
+    expect(options.map(option => option.text()))
+      .toEqual(['Alle Kategorien', 'Essen', 'Film', 'Spaziergang', 'Ausflug', 'Videoanruf', 'Spiel', 'Sonstiges'])
+    expect((field(page, FILTER).element as HTMLSelectElement).value).toBe('')
+  })
+
+  test('shows one category and then all of them again', async () => {
+    const page = await openMixed()
+    const filter = field(page, FILTER)
+    ;(filter.element as HTMLSelectElement).focus()
+
+    await filter.setValue('walk')
+
+    await vi.waitFor(() => expect(titles(page)).toEqual(['Picknick']))
+    // The person stays at the filter.
+    expect(document.activeElement).toBe(filter.element)
+
+    await filter.setValue('')
+
+    await vi.waitFor(() => expect(titles(page)).toEqual(['Kinoabend', 'Picknick']))
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0' })
+  })
+
+  test('says that a category is empty', async () => {
+    const page = await openMixed()
+
+    await field(page, FILTER).setValue('game')
+
+    await shows(page, 'In dieser Kategorie gibt es noch keine Dates.')
+    expect(page.text()).not.toContain(EMPTY)
+  })
+
+  test('says when the filter hides a new date', async () => {
+    const page = await openMixed()
+    await field(page, FILTER).setValue('walk')
+    await vi.waitFor(() => expect(titles(page)).toEqual(['Picknick']))
+    await field(page, 'Titel').setValue('Spieleabend')
+
+    await page.get('form').trigger('submit')
+
+    await shows(page, 'Date hinzugefügt. Der Filter blendet es aus.')
+    expect(titles(page)).toEqual(['Picknick'])
+  })
+
+  test('offers to try again when it fails', async () => {
+    const page = await openMixed()
+    dates.failListing()
+
+    await field(page, FILTER).setValue('walk')
+    await shows(page, 'Der Server hat gerade ein Problem')
+    expect(titles(page)).toEqual([])
+    expect(page.text()).not.toContain('In dieser Kategorie')
+    await button(page, 'Erneut versuchen').trigger('click')
+
+    await vi.waitFor(() => expect(titles(page)).toEqual(['Picknick']))
+  })
+})
+
 describe('coming back to the page', () => {
   async function comeBack() {
     window.dispatchEvent(new Event('focus'))

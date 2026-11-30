@@ -548,6 +548,150 @@ describe('refreshing', () => {
   })
 })
 
+describe('filtering by category', () => {
+  const mixed = () => [
+    aDate(1, { category: 'walk' }),
+    aDate(2, { category: 'movie' }),
+    aDate(3, { category: 'walk' }),
+  ]
+
+  test('asks the API for the category', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+
+    await list.filterBy('walk')
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0', category: 'walk' })
+    expect(titles(list)).toEqual(['Date 3', 'Date 1'])
+    expect(list.category.value).toBe('walk')
+  })
+
+  test('leaves the category out to show everything again', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+    await list.filterBy('walk')
+
+    await list.filterBy(undefined)
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0' })
+    expect(list.dates.value).toHaveLength(3)
+  })
+
+  test('stays on screen while the answer is on the way', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+    const release = dates.holdNext('list')
+
+    const filtering = list.filterBy('walk')
+
+    expect(list.status.value).toBe('ready')
+    expect(list.filtering.value).toBe(true)
+    release()
+    await filtering
+    expect(list.filtering.value).toBe(false)
+  })
+
+  test('counts only the newest choice', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+    const release = dates.holdNext('list')
+    const slow = list.filterBy('walk')
+    await vi.waitFor(() => expect(dates.requests.list).toHaveBeenCalledTimes(2))
+    await list.filterBy('movie')
+
+    release()
+    await slow
+
+    expect(titles(list)).toEqual(['Date 2'])
+    expect(list.filtering.value).toBe(false)
+  })
+
+  test('loads more within the category', async () => {
+    dates.seedMany(60)
+    const list = await loaded()
+    await list.filterBy('movie')
+
+    await list.loadMore()
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '50', category: 'movie' })
+    expect(list.dates.value).toHaveLength(60)
+  })
+
+  test('does not load more while a new choice is on the way', async () => {
+    dates.seedMany(60)
+    const list = await loaded()
+    const release = dates.holdNext('list')
+    const filtering = list.filterBy('movie')
+
+    await list.loadMore()
+
+    release()
+    await filtering
+    expect(dates.requests.list).toHaveBeenCalledTimes(2)
+  })
+
+  test('ignores a next page of the previous choice', async () => {
+    dates.seed([...Array.from({ length: 60 }, (_unused, index) => aDate(index + 1)), aDate(61, { category: 'walk' })])
+    const list = await loaded()
+    const release = dates.holdNext('list')
+    const more = list.loadMore()
+    await vi.waitFor(() => expect(dates.requests.list).toHaveBeenCalledTimes(2))
+    await list.filterBy('walk')
+
+    release()
+    await more
+
+    expect(titles(list)).toEqual(['Date 61'])
+  })
+
+  test('keeps the category when refreshing', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+    await list.filterBy('walk')
+
+    await list.refresh()
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0', category: 'walk' })
+    expect(titles(list)).toEqual(['Date 3', 'Date 1'])
+  })
+
+  test('drops the previous list and reports a failure', async () => {
+    dates.seed(mixed())
+    const list = await loaded()
+    dates.failListing()
+
+    await list.filterBy('walk')
+
+    expect(list.status.value).toBe('ready')
+    expect(list.dates.value).toEqual([])
+    expect(list.hasMore.value).toBe(false)
+    expect(list.filterError.value).toBe('errors.api.internal')
+
+    await list.filterBy('walk')
+
+    expect(list.filterError.value).toBeUndefined()
+    expect(list.dates.value).toHaveLength(2)
+  })
+
+  test('adds a new date that fits the category', async () => {
+    const list = await loaded()
+    await list.filterBy('movie')
+
+    await expect(list.create(movieNight)).resolves.toEqual({ ok: true })
+
+    expect(titles(list)).toEqual(['Movie night'])
+  })
+
+  test('says when the filter hides the new date', async () => {
+    const list = await loaded()
+    await list.filterBy('walk')
+
+    await expect(list.create(movieNight)).resolves.toEqual({ ok: true, hidden: true })
+
+    expect(list.dates.value).toEqual([])
+  })
+})
+
 describe('without a connection to the API', () => {
   test('reports a response without an error code with a general message', async () => {
     const list = await loaded()

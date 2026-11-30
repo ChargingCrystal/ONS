@@ -84,6 +84,7 @@ describe('adding a photo', () => {
 
     const done = upload.select(aFile())
     expect(upload.step.value).toBe('preparing')
+    await vi.waitFor(() => expect(decoder.decode).toHaveBeenCalled())
     finishDecoding()
     await vi.waitFor(() => expect(upload.step.value).toBe('reserving'))
     releaseReserve()

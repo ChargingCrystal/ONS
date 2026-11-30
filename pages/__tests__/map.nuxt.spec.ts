@@ -399,6 +399,22 @@ describe('deleting the location', () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(section(page, DISTANCE).get('h2').element))
   })
 
+  test('no longer says at the form that a location was saved', async () => {
+    places.seed(BENS_PLACE)
+    const page = await open()
+    await field(page, 'Breitengrad').setValue('52,41')
+    await field(page, 'Längengrad').setValue('12,53')
+    await page.get('form').trigger('submit')
+    await announcesSaved(page)
+
+    await button(page, 'Standort löschen').trigger('click')
+    await vi.waitFor(() => expect((dialog(page).element as HTMLDialogElement).open).toBe(true))
+    await pressInDialog(page, 'Ja, löschen')
+
+    await shows(page, 'Standort gelöscht.')
+    expect(formStatus(page)).toBe('')
+  })
+
   test('stays open and says so when it fails', async () => {
     const page = await askToDelete()
     places.failOnce('delete', 500, 'internal')

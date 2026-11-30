@@ -493,6 +493,46 @@ describe('deleting a photo', () => {
     expect(images(page)).toHaveLength(1)
   })
 
+  // Adds a photo through the page, so that the message about it is on screen.
+  async function addPhoto() {
+    const page = await open()
+    await choose(page)
+    await shows(page, 'Foto hinzugefügt.')
+    await vi.waitFor(() => expect(images(page)).toHaveLength(1))
+    await button(page, 'Löschen').trigger('click')
+    await vi.waitFor(() => expect((dialog(page).element as HTMLDialogElement).open).toBe(true))
+    return page
+  }
+
+  test('no longer says that a photo was added', async () => {
+    const page = await addPhoto()
+
+    await pressInDialog(page, 'Ja, löschen')
+
+    await shows(page, EMPTY)
+    expect(page.text()).not.toContain('Foto hinzugefügt.')
+  })
+
+  test('keeps saying it when deleting fails', async () => {
+    const page = await addPhoto()
+    photos.failOnce('delete', 500, 'internal')
+
+    await pressInDialog(page, 'Ja, löschen')
+
+    await vi.waitFor(() => expect(dialog(page).find('[role="alert"]').exists()).toBe(true))
+    expect(page.text()).toContain('Foto hinzugefügt.')
+  })
+
+  test('says it again for the next upload', async () => {
+    const page = await addPhoto()
+    await pressInDialog(page, 'Ja, löschen')
+    await shows(page, EMPTY)
+
+    await choose(page)
+
+    await shows(page, 'Foto hinzugefügt.')
+  })
+
   test('says when the partner was faster', async () => {
     const page = await askToDelete()
     photos.drop(photoId(1))

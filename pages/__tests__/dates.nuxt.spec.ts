@@ -405,6 +405,62 @@ describe('deleting a date', () => {
   })
 })
 
+describe('coming back to the page', () => {
+  async function comeBack() {
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+  }
+
+  const blur = () => (document.activeElement as HTMLElement | null)?.blur()
+
+  test('shows what the partner has changed', async () => {
+    const page = await openWith(EMPTY)
+    dates.add(aDate(1, { title: 'Picknick' }))
+
+    await comeBack()
+
+    await shows(page, 'Picknick')
+  })
+
+  test('keeps what is being typed', async () => {
+    const page = await openWith(EMPTY)
+    await field(page, 'Titel').setValue('Kinoabend')
+    dates.add(aDate(1, { title: 'Picknick' }))
+
+    await comeBack()
+
+    await shows(page, 'Picknick')
+    expect((field(page, 'Titel').element as HTMLInputElement).value).toBe('Kinoabend')
+  })
+
+  test('moves the focus to the list when the focused card has gone', async () => {
+    dates.seed([aDate(1, { title: 'Picknick' })])
+    const page = await openWith('Picknick')
+    ;(buttonIn(card(page, 'Picknick'), 'Löschen').element as HTMLElement).focus()
+    // One date goes and another one comes: the number stays the same.
+    dates.seed([aDate(2, { title: 'Kinoabend' })])
+
+    await comeBack()
+
+    await shows(page, 'Kinoabend')
+    await vi.waitFor(() => expect(document.activeElement).toBe(listHeading(page).element))
+  })
+
+  // Otherwise the page would jump to the heading for somebody who is just scrolling.
+  test('leaves the focus alone when nothing had it', async () => {
+    dates.seed([aDate(1, { title: 'Picknick' })])
+    const page = await openWith('Picknick')
+    blur()
+    dates.seed([aDate(2, { title: 'Kinoabend' })])
+
+    await comeBack()
+    await shows(page, 'Kinoabend')
+    await flushPromises()
+
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
 describe('loading more', () => {
   test('appends the next page and then hides the button', async () => {
     dates.seedMany(51)

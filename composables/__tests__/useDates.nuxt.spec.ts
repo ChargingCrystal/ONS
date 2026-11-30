@@ -428,6 +428,126 @@ describe('deleting a date', () => {
   })
 })
 
+// Used when somebody comes back to the tab.
+describe('refreshing', () => {
+  test('reads the list again without leaving the screen', async () => {
+    dates.seed([aDate(1)])
+    const list = await loaded()
+    dates.add(aDate(2))
+    const release = dates.holdNext('list')
+
+    const refreshing = list.refresh()
+
+    expect(list.status.value).toBe('ready')
+    expect(titles(list)).toEqual(['Date 1'])
+    release()
+    await refreshing
+    expect(titles(list)).toEqual(['Date 2', 'Date 1'])
+  })
+
+  test('keeps as many pages as are on screen', async () => {
+    dates.seedMany(120)
+    const list = await loaded()
+    await list.loadMore()
+    dates.drop(dateId(90))
+    dates.requests.list.mockClear()
+
+    await list.refresh()
+
+    expect(dates.requests.list.mock.calls).toEqual([[{ offset: '0' }], [{ offset: '50' }]])
+    expect(list.dates.value).toHaveLength(100)
+    expect(titles(list)).not.toContain('Date 90')
+    expect(list.hasMore.value).toBe(true)
+  })
+
+  test('keeps the list when it fails', async () => {
+    dates.seed([aDate(1)])
+    const list = await loaded()
+    dates.failListing()
+
+    await list.refresh()
+
+    expect(list.status.value).toBe('ready')
+    expect(list.loadError.value).toBeUndefined()
+    expect(titles(list)).toEqual(['Date 1'])
+  })
+
+  test('recovers from a first load that failed', async () => {
+    dates.seed([aDate(1)])
+    dates.failListing()
+    const list = await loaded()
+
+    await list.refresh()
+
+    expect(list.status.value).toBe('ready')
+    expect(list.loadError.value).toBeUndefined()
+    expect(titles(list)).toEqual(['Date 1'])
+  })
+
+  test('notices that there is no space any more', async () => {
+    dates.seed([aDate(1)])
+    const list = await loaded()
+    space.space = null
+
+    await list.refresh()
+
+    expect(list.status.value).toBe('noSpace')
+    expect(list.dates.value).toEqual([])
+  })
+
+  test('notices that there is a space now', async () => {
+    space.space = null
+    const list = await loaded()
+    space.space = spaceOf([member(ANN, 'Ann')], CODE)
+    dates.seed([aDate(1)])
+
+    await list.refresh()
+
+    expect(list.status.value).toBe('ready')
+    expect(titles(list)).toEqual(['Date 1'])
+  })
+
+  test('does nothing while the first load is running', async () => {
+    const release = dates.holdNext('list')
+    const list = useDates()
+    const loading = list.load()
+    await vi.waitFor(() => expect(dates.requests.list).toHaveBeenCalledTimes(1))
+
+    await list.refresh()
+
+    expect(dates.requests.list).toHaveBeenCalledTimes(1)
+    release()
+    await loading
+  })
+
+  test('does not undo a change made while it was running', async () => {
+    const list = await loaded()
+    // This answer is from before the new date.
+    const release = dates.holdNext('list')
+    const refreshing = list.refresh()
+    await vi.waitFor(() => expect(dates.requests.list).toHaveBeenCalledTimes(2))
+    await list.create(movieNight)
+
+    release()
+    await refreshing
+
+    expect(titles(list)).toEqual(['Movie night'])
+  })
+
+  test('shows a new date once if the refresh already contains it', async () => {
+    const list = await loaded()
+    const release = dates.holdNext('create')
+    const creating = list.create(movieNight)
+    await vi.waitFor(() => expect(dates.requests.create).toHaveBeenCalled())
+    await list.refresh()
+
+    release()
+    await creating
+
+    expect(titles(list)).toEqual(['Movie night'])
+  })
+})
+
 describe('without a connection to the API', () => {
   test('reports a response without an error code with a general message', async () => {
     const list = await loaded()

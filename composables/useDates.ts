@@ -43,6 +43,8 @@ export function useDates() {
   const removed = new Set<string>()
   // Only the answer to the newest load counts.
   let newest = 0
+  // Counts changes to the list. A refresh that started before a change is outdated.
+  let changes = 0
 
   function fetchPage(offset: number) {
     return api<DatesResponse>('/api/dates', { query: { offset } })
@@ -110,6 +112,51 @@ export function useDates() {
     status.value = 'ready'
   }
 
+  // The first pages, as many as asked for. The last short page ends the list.
+  async function fetchPages(count: number) {
+    const found = new Map<string, DateResponse>()
+    let hasNext = true
+    for (let page = 0; page < count && hasNext; page += 1) {
+      const rows = await fetchPage(page * DATES_PAGE_SIZE)
+      // A date that moved to the next page between two requests appears only once.
+      rows.forEach(date => found.set(date.id, date))
+      hasNext = rows.length === DATES_PAGE_SIZE
+    }
+    return { rows: [...found.values()], hasNext }
+  }
+
+  // Reads the list again without leaving the screen, for somebody who comes back.
+  // If it fails, what is on screen stays.
+  async function refresh() {
+    if (status.value === 'loading') {
+      return
+    }
+    const mine = newest
+    const before = changes
+    const pageCount = Math.max(1, Math.ceil(dates.value.length / DATES_PAGE_SIZE))
+
+    const [, answer] = await Promise.all([
+      space.refresh(),
+      fetchPages(pageCount).catch(() => undefined),
+    ])
+    if (mine !== newest || before !== changes) {
+      return
+    }
+
+    if (space.state.value.status === 'none') {
+      showNoSpace()
+      return
+    }
+    if (!answer) {
+      return
+    }
+    dates.value = answer.rows
+    hasMore.value = answer.hasNext
+    loadError.value = undefined
+    moreError.value = undefined
+    status.value = 'ready'
+  }
+
   async function loadMore() {
     if (loadingMore.value) {
       return
@@ -126,6 +173,7 @@ export function useDates() {
       // The partner may have added dates meanwhile, which shifts the pages.
       const known = new Set(dates.value.map(date => date.id))
       const fresh = page.filter(date => !known.has(date.id) && !removed.has(date.id))
+      changes += 1
       dates.value = [...dates.value, ...fresh]
       hasMore.value = page.length === DATES_PAGE_SIZE
     }
@@ -138,6 +186,7 @@ export function useDates() {
   }
 
   function forget(id: string) {
+    changes += 1
     removed.add(id)
     dates.value = dates.value.filter(date => date.id !== id)
   }
@@ -164,8 +213,9 @@ export function useDates() {
 
     try {
       const created = await api<DateResponse>('/api/dates', { method: 'POST', body })
-      // The list shows the newest date first.
-      dates.value = [created, ...dates.value]
+      changes += 1
+      // The list shows the newest date first. A refresh may have brought it already.
+      dates.value = [created, ...dates.value.filter(date => date.id !== created.id)]
       return { ok: true }
     }
     catch (error) {
@@ -198,6 +248,7 @@ export function useDates() {
       const next = date.status === 'done' ? 'planned' : 'done'
       try {
         const updated = await api<DateResponse>(`/api/dates/${date.id}`, { method: 'PATCH', body: { status: next } })
+        changes += 1
         dates.value = dates.value.map(known => (known.id === updated.id ? updated : known))
         return { ok: true }
       }
@@ -239,6 +290,7 @@ export function useDates() {
     notice,
     load,
     loadMore,
+    refresh,
     create,
     toggle,
     remove,

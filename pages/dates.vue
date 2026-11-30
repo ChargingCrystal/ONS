@@ -15,7 +15,11 @@ const {
   toggle,
   remove,
   isPending,
+  refresh,
 } = useDates()
+
+// Shows the partner's changes to somebody who comes back to the tab.
+useRefreshOnReturn(refresh)
 
 const id = useId()
 const pageHeading = useTemplateRef<HTMLHeadingElement>('pageHeading')
@@ -49,8 +53,22 @@ async function retry() {
   await keepFocus()
 }
 
-watch(() => dates.value.length, (length, previous) => {
-  if (length < previous) {
+// After deleting, the focus always goes to the list. Some browsers do not focus a
+// button that is clicked, so this cannot depend on where the focus was before.
+async function removeAndKeepFocus(date: Parameters<typeof remove>[0]) {
+  const outcome = await remove(date)
+  if (outcome.ok) {
+    await keepFocus()
+  }
+  return outcome
+}
+
+// A date also disappears when somebody else deleted it, for example during a refresh.
+// This runs before the page is updated. Without any focus there is nothing to rescue,
+// and moving it would make the page jump for somebody who is only scrolling.
+watch(() => dates.value.map(date => date.id), (ids, previous) => {
+  const hasFocus = document.activeElement !== document.body
+  if (hasFocus && previous.some(id => !ids.includes(id))) {
     keepFocus()
   }
 })
@@ -153,7 +171,7 @@ watch(() => dates.value.length, (length, previous) => {
               :date="date"
               :pending="isPending(date.id)"
               :toggle="toggle"
-              :remove="remove"
+              :remove="removeAndKeepFocus"
             />
           </li>
         </ul>

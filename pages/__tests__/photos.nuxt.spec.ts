@@ -174,6 +174,55 @@ describe('the gallery', () => {
       .toBe(`Photo uploaded on ${formatUploadTime(aPhoto(1).createdAt, 'en-GB')}`)
   })
 
+  // A real link: it works with the keyboard and can be opened like any other.
+  test('opens the full photo in a new tab', async () => {
+    photos.seed(aPhoto(1))
+    photos.renewUrls = false
+    const page = await open()
+
+    const link = page.get('li a')
+
+    expect(link.attributes()).toMatchObject({
+      'href': aPhoto(1).url,
+      'target': '_blank',
+      'rel': 'noopener noreferrer',
+      'aria-label': `Foto vom ${uploadTime(1)} in voller Größe öffnen (neuer Tab)`,
+    })
+    expect(link.attributes('tabindex')).toBeUndefined()
+    expect(link.find('img').exists()).toBe(true)
+  })
+
+  test('names that link in the chosen language', async () => {
+    photos.seed(aPhoto(1))
+    const page = await open()
+
+    await useNuxtApp().$i18n.setLocale('en')
+    await flushPromises()
+
+    expect(page.get('li a').attributes('aria-label'))
+      .toBe(`Open the full photo from ${formatUploadTime(aPhoto(1).createdAt, 'en-GB')} (new tab)`)
+  })
+
+  // The old address would show an error in the new tab.
+  test('keeps the link on the renewed address', async () => {
+    photos.seed(aPhoto(1))
+    const page = await open()
+    const before = page.get('li a').attributes('href')
+
+    window.dispatchEvent(new Event('focus'))
+
+    await vi.waitFor(() => expect(page.get('li a').attributes('href')).not.toBe(before))
+    expect(page.get('li a').attributes('href')).toBe(images(page)[0]!.attributes('src'))
+  })
+
+  test('offers no link when there is no address', async () => {
+    photos.seed(aPhoto(1, { url: null }))
+
+    const page = await open()
+
+    expect(page.find('li a').exists()).toBe(false)
+  })
+
   test('loads more', async () => {
     photos.seedMany(31)
     const page = await open()

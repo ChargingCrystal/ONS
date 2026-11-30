@@ -6,7 +6,7 @@
     "label": "Hauptnavigation",
     "dashboard": "Übersicht",
     "dates": "Dates",
-    "map": "Karte",
+    "map": "Standort",
     "photos": "Fotos",
     "space": "Bereich"
   },
@@ -29,7 +29,7 @@
       "title": "Dates"
     },
     "map": {
-      "title": "Karte"
+      "title": "Standort"
     },
     "photos": {
       "title": "Fotos"
@@ -187,6 +187,51 @@
       "count": "Anzahl"
     }
   },
+  "location": {
+    "loading": "Die Standorte werden geladen …",
+    "retry": "Erneut versuchen",
+    "privacy": {
+      "title": "Datenschutz",
+      "visibility": "Nur die zweite Person in deinem Bereich kann deinen Standort sehen. Du kannst ihn jederzeit löschen.",
+      "map": "Der Link zu OpenStreetMap übergibt den Mittelpunkt an OpenStreetMap."
+    },
+    "summary": "Entfernung",
+    "distance": "{distance} km voneinander entfernt",
+    "distanceUnderOne": "Weniger als 1 km voneinander entfernt",
+    "midpoint": "Mittelpunkt",
+    "latitude": "Breite",
+    "longitude": "Länge",
+    "openMap": "In OpenStreetMap öffnen (neuer Tab)",
+    "noMidpoint": "Für diese beiden Orte gibt es keinen eindeutigen Mittelpunkt.",
+    "saved": "Dein Standort ist gespeichert, auf etwa 1 km gerundet.",
+    "notSaved": "Du hast noch keinen Standort gespeichert.",
+    "missing": {
+      "both": "Noch fehlen beide Standorte. Entfernung und Mittelpunkt erscheinen, sobald beide gespeichert sind.",
+      "yours": "Es fehlt noch dein Standort. Die zweite Person hat schon einen gespeichert.",
+      "partner": "Der Standort der zweiten Person fehlt noch. Danach erscheinen Entfernung und Mittelpunkt."
+    },
+    "form": {
+      "title": "Standort festlegen",
+      "rounding": "Gespeichert wird nur auf zwei Nachkommastellen gerundet, also auf etwa 1 km genau.",
+      "current": "Aktuellen Standort verwenden",
+      "locating": "Standort wird ermittelt …",
+      "saved": "Standort gespeichert.",
+      "manual": "Oder Koordinaten eintragen",
+      "lat": "Breitengrad",
+      "latHint": "Zwischen -90 und 90, zum Beispiel 52,41",
+      "lon": "Längengrad",
+      "lonHint": "Zwischen -180 und 180, zum Beispiel 12,53",
+      "submit": "Koordinaten speichern"
+    },
+    "delete": {
+      "open": "Standort löschen",
+      "title": "Standort löschen?",
+      "text": "Dein gespeicherter Standort wird entfernt. Entfernung und Mittelpunkt verschwinden dann für euch beide.",
+      "confirm": "Ja, löschen",
+      "cancel": "Abbrechen",
+      "done": "Standort gelöscht."
+    }
+  },
   "errors": {
     "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
     "network": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",
@@ -224,13 +269,23 @@
       "displayNameInvalid": "Bitte gib einen Namen mit 1 bis {max} Zeichen ein.",
       "dateTitleRequired": "Bitte gib einen Titel ein.",
       "dateTitleTooLong": "Der Titel darf höchstens {max} Zeichen haben.",
-      "dateTimeInvalid": "Bitte gib Datum und Uhrzeit vollständig ein oder lass das Feld ganz leer."
+      "dateTimeInvalid": "Bitte gib Datum und Uhrzeit vollständig ein oder lass das Feld ganz leer.",
+      "latitudeRequired": "Bitte gib den Breitengrad ein.",
+      "latitudeInvalid": "Der Breitengrad ist eine Zahl zwischen -90 und 90.",
+      "longitudeRequired": "Bitte gib den Längengrad ein.",
+      "longitudeInvalid": "Der Längengrad ist eine Zahl zwischen -180 und 180."
     },
     "space": {
       "alreadyInSpace": "Du bist schon in einem Bereich.",
       "inviteInvalid": "Dieser Code funktioniert nicht: Er ist vertippt, schon benutzt oder durch einen neueren ersetzt. Bitte um den aktuellen Code.",
       "partnerJoined": "Inzwischen ist jemand beigetreten.",
       "noLongerInSpace": "Du bist in keinem Bereich mehr."
+    },
+    "position": {
+      "denied": "Der Zugriff auf deinen Standort wurde nicht erlaubt. Erlaube ihn in den Browsereinstellungen oder trage die Koordinaten ein.",
+      "unavailable": "Dein Standort ist gerade nicht verfügbar. Versuche es erneut oder trage die Koordinaten ein.",
+      "timeout": "Die Standortsuche hat zu lange gedauert. Versuche es erneut oder trage die Koordinaten ein.",
+      "unsupported": "Dieser Browser kann keinen Standort ermitteln. Trage die Koordinaten ein."
     }
   },
   "auth": {

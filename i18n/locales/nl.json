@@ -6,7 +6,7 @@
     "label": "Hoofdnavigatie",
     "dashboard": "Overzicht",
     "dates": "Dates",
-    "map": "Kaart",
+    "map": "Locatie",
     "photos": "Foto's",
     "space": "Ruimte"
   },
@@ -29,7 +29,7 @@
       "title": "Dates"
     },
     "map": {
-      "title": "Kaart"
+      "title": "Locatie"
     },
     "photos": {
       "title": "Foto's"
@@ -187,6 +187,51 @@
       "count": "Aantal"
     }
   },
+  "location": {
+    "loading": "De locaties worden geladen …",
+    "retry": "Opnieuw proberen",
+    "privacy": {
+      "title": "Privacy",
+      "visibility": "Alleen je partner in jullie ruimte kan je locatie zien. Je kunt die altijd verwijderen.",
+      "map": "De link naar OpenStreetMap geeft het middelpunt door aan OpenStreetMap."
+    },
+    "summary": "Afstand",
+    "distance": "{distance} km van elkaar",
+    "distanceUnderOne": "Minder dan 1 km van elkaar",
+    "midpoint": "Middelpunt",
+    "latitude": "Breedte",
+    "longitude": "Lengte",
+    "openMap": "Openen in OpenStreetMap (nieuw tabblad)",
+    "noMidpoint": "Deze twee plaatsen hebben geen eenduidig middelpunt.",
+    "saved": "Je locatie is opgeslagen, afgerond op ongeveer 1 km.",
+    "notSaved": "Je hebt nog geen locatie opgeslagen.",
+    "missing": {
+      "both": "Beide locaties ontbreken nog. Afstand en middelpunt verschijnen zodra beide zijn opgeslagen.",
+      "yours": "Jouw locatie ontbreekt nog. Je partner heeft er al een opgeslagen.",
+      "partner": "De locatie van je partner ontbreekt nog. Daarna verschijnen afstand en middelpunt."
+    },
+    "form": {
+      "title": "Locatie instellen",
+      "rounding": "Er worden maar twee decimalen opgeslagen, dus ongeveer 1 km nauwkeurig.",
+      "current": "Mijn huidige locatie gebruiken",
+      "locating": "Je locatie wordt gezocht …",
+      "saved": "Locatie opgeslagen.",
+      "manual": "Of vul coördinaten in",
+      "lat": "Breedtegraad",
+      "latHint": "Tussen -90 en 90, bijvoorbeeld 52,41",
+      "lon": "Lengtegraad",
+      "lonHint": "Tussen -180 en 180, bijvoorbeeld 12,53",
+      "submit": "Coördinaten opslaan"
+    },
+    "delete": {
+      "open": "Locatie verwijderen",
+      "title": "Je locatie verwijderen?",
+      "text": "Je opgeslagen locatie wordt verwijderd. Afstand en middelpunt verdwijnen dan voor jullie allebei.",
+      "confirm": "Ja, verwijderen",
+      "cancel": "Annuleren",
+      "done": "Locatie verwijderd."
+    }
+  },
   "errors": {
     "unexpected": "Er is iets misgegaan. Probeer het opnieuw.",
     "network": "De server is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.",
@@ -224,13 +269,23 @@
       "displayNameInvalid": "Vul een naam in van 1 tot {max} tekens.",
       "dateTitleRequired": "Vul een titel in.",
       "dateTitleTooLong": "De titel mag maximaal {max} tekens lang zijn.",
-      "dateTimeInvalid": "Vul datum en tijd volledig in of laat het veld helemaal leeg."
+      "dateTimeInvalid": "Vul datum en tijd volledig in of laat het veld helemaal leeg.",
+      "latitudeRequired": "Vul de breedtegraad in.",
+      "latitudeInvalid": "De breedtegraad is een getal tussen -90 en 90.",
+      "longitudeRequired": "Vul de lengtegraad in.",
+      "longitudeInvalid": "De lengtegraad is een getal tussen -180 en 180."
     },
     "space": {
       "alreadyInSpace": "Je zit al in een ruimte.",
       "inviteInvalid": "Deze code werkt niet: verkeerd getypt, al gebruikt of vervangen door een nieuwere. Vraag om de huidige code.",
       "partnerJoined": "Intussen is er iemand bijgekomen.",
       "noLongerInSpace": "Je zit niet meer in een ruimte."
+    },
+    "position": {
+      "denied": "Toegang tot je locatie is niet toegestaan. Sta dit toe in de browserinstellingen of vul de coördinaten in.",
+      "unavailable": "Je locatie is nu niet beschikbaar. Probeer het opnieuw of vul de coördinaten in.",
+      "timeout": "Het zoeken naar je locatie duurde te lang. Probeer het opnieuw of vul de coördinaten in.",
+      "unsupported": "Deze browser kan je locatie niet bepalen. Vul de coördinaten in."
     }
   },
   "auth": {

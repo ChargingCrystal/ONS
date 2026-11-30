@@ -6,7 +6,7 @@
     "label": "Main navigation",
     "dashboard": "Overview",
     "dates": "Dates",
-    "map": "Map",
+    "map": "Location",
     "photos": "Photos",
     "space": "Space"
   },
@@ -29,7 +29,7 @@
       "title": "Dates"
     },
     "map": {
-      "title": "Map"
+      "title": "Location"
     },
     "photos": {
       "title": "Photos"
@@ -187,6 +187,51 @@
       "count": "Number"
     }
   },
+  "location": {
+    "loading": "Loading the locations …",
+    "retry": "Try again",
+    "privacy": {
+      "title": "Privacy",
+      "visibility": "Only the partner in your space can see your location. You can delete it at any time.",
+      "map": "The OpenStreetMap link sends the midpoint to OpenStreetMap."
+    },
+    "summary": "Distance",
+    "distance": "{distance} km apart",
+    "distanceUnderOne": "Less than 1 km apart",
+    "midpoint": "Midpoint",
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "openMap": "Open in OpenStreetMap (new tab)",
+    "noMidpoint": "These two places have no single midpoint.",
+    "saved": "Your location is saved, rounded to about 1 km.",
+    "notSaved": "You have not saved a location yet.",
+    "missing": {
+      "both": "Both locations are still missing. Distance and midpoint appear once both are saved.",
+      "yours": "Your location is still missing. Your partner has already saved one.",
+      "partner": "Your partner’s location is still missing. Distance and midpoint appear after that."
+    },
+    "form": {
+      "title": "Set your location",
+      "rounding": "Only two decimal places are saved, so it is accurate to about 1 km.",
+      "current": "Use my current location",
+      "locating": "Finding your location …",
+      "saved": "Location saved.",
+      "manual": "Or enter coordinates",
+      "lat": "Latitude",
+      "latHint": "Between -90 and 90, for example 52.41",
+      "lon": "Longitude",
+      "lonHint": "Between -180 and 180, for example 12.53",
+      "submit": "Save coordinates"
+    },
+    "delete": {
+      "open": "Delete location",
+      "title": "Delete your location?",
+      "text": "Your saved location will be removed. Distance and midpoint then disappear for both of you.",
+      "confirm": "Yes, delete",
+      "cancel": "Cancel",
+      "done": "Location deleted."
+    }
+  },
   "errors": {
     "unexpected": "Something went wrong. Please try again.",
     "network": "The server cannot be reached. Check your internet connection and try again.",
@@ -224,13 +269,23 @@
       "displayNameInvalid": "Please enter a name with 1 to {max} characters.",
       "dateTitleRequired": "Please enter a title.",
       "dateTitleTooLong": "The title can have {max} characters at most.",
-      "dateTimeInvalid": "Please enter both date and time, or leave the field completely empty."
+      "dateTimeInvalid": "Please enter both date and time, or leave the field completely empty.",
+      "latitudeRequired": "Please enter the latitude.",
+      "latitudeInvalid": "The latitude is a number between -90 and 90.",
+      "longitudeRequired": "Please enter the longitude.",
+      "longitudeInvalid": "The longitude is a number between -180 and 180."
     },
     "space": {
       "alreadyInSpace": "You are already in a space.",
       "inviteInvalid": "This code does not work: it is mistyped, already used or replaced by a newer one. Ask for the current code.",
       "partnerJoined": "Someone has joined in the meantime.",
       "noLongerInSpace": "You are no longer in a space."
+    },
+    "position": {
+      "denied": "Access to your location was not allowed. Allow it in the browser settings or enter the coordinates.",
+      "unavailable": "Your location is not available right now. Try again or enter the coordinates.",
+      "timeout": "Finding your location took too long. Try again or enter the coordinates.",
+      "unsupported": "This browser cannot find your location. Enter the coordinates."
     }
   },
   "auth": {

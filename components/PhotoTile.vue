@@ -42,16 +42,28 @@ async function closeQuestion() {
 
 <template>
   <figure class="flex h-full flex-col gap-2">
-    <img
+    <!--
+      The tile shows a square cut-out; the link opens the whole photo. "noopener noreferrer":
+      the new tab cannot reach this page and does not learn where the visit comes from.
+    -->
+    <a
       v-if="props.photo.url && !props.broken"
-      :src="props.photo.url"
-      :alt="description"
-      loading="lazy"
-      decoding="async"
-      class="aspect-square w-full rounded-md bg-surface object-cover"
-      @load="emit('loaded', props.photo.name)"
-      @error="emit('failed', props.photo.name)"
+      :href="props.photo.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      :aria-label="t('photos.openFull', { date: uploadTime })"
+      class="block rounded-md"
     >
+      <img
+        :src="props.photo.url"
+        :alt="description"
+        loading="lazy"
+        decoding="async"
+        class="aspect-square w-full rounded-md bg-surface object-cover"
+        @load="emit('loaded', props.photo.name)"
+        @error="emit('failed', props.photo.name)"
+      >
+    </a>
     <div
       v-else
       class="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-md border border-field bg-surface p-2 text-center"

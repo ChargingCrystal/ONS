@@ -258,6 +258,7 @@
     "empty": "Noch keine Fotos. Ladet euer erstes hoch!",
     "more": "Mehr laden",
     "alt": "Foto, hochgeladen am {date}",
+    "openFull": "Foto vom {date} in voller Größe öffnen (neuer Tab)",
     "unavailable": "Das Bild lässt sich gerade nicht laden.",
     "reload": "Erneut laden",
     "alreadyDeleted": "Dieses Foto wurde schon gelöscht.",

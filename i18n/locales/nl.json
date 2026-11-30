@@ -258,6 +258,7 @@
     "empty": "Nog geen foto’s. Upload jullie eerste!",
     "more": "Meer laden",
     "alt": "Foto, geüpload op {date}",
+    "openFull": "Foto van {date} op volledige grootte openen (nieuw tabblad)",
     "unavailable": "De afbeelding kan nu niet worden geladen.",
     "reload": "Opnieuw laden",
     "alreadyDeleted": "Deze foto is al verwijderd.",

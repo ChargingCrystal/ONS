@@ -258,6 +258,7 @@
     "empty": "No photos yet. Upload your first one!",
     "more": "Load more",
     "alt": "Photo uploaded on {date}",
+    "openFull": "Open the full photo from {date} (new tab)",
     "unavailable": "The image cannot be loaded right now.",
     "reload": "Load again",
     "alreadyDeleted": "This photo has already been deleted.",

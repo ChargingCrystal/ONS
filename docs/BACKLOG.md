@@ -7,8 +7,12 @@
 - **F4 Dates** (list, add, mark done, delete, category filter; cards on all screen sizes): done (PR #18).
 - **F4/F5 Dates table:** Lastenheft F4 asks for an interactive table. A desktop table view with sorting (`sort` and `order` exist in the API) comes later.
 - **F7/F8 Dashboard** (countdown, dates created per month, category totals): done (PR #19).
-- **F6 Location** (save and delete the own location, distance and midpoint, link to OpenStreetMap; no map):
-  claimed by `Filionus`, branch `feat/location`, in progress.
+- **F6 Location** (save and delete the own location, distance and midpoint, link to OpenStreetMap; no map): done (PR #20).
+- **Landing page** (start page `/`, `/en`, `/nl` with register and sign-in; "frontend prompt F10", not requirement F10):
+  claimed by `Filionus`, branch `feat/landing`, in progress.
+- **Landing page, still open:** logo and illustrations from the designer (the page uses a text wordmark so far).
+  SEO beyond title and description: `hreflang` and canonical links, sitemap, `robots.txt`, Open Graph with a preview
+  image and structured data. Most of these need a fixed base URL.
 - **F6 Map view, open requirement (Must):** Lastenheft F6 asks for a map view of both partners' locations, and the
   course brief asks for geo information. F6 is not fulfilled until the map exists. The map library (Leaflet or
   MapLibre) is still to be chosen.

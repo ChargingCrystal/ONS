@@ -26,10 +26,11 @@ const items = [
         <!--
           NuxtLinkLocale adds the language prefix and sets aria-current on the active page.
           The active page differs by weight and a bar, not by colour alone.
+          Little padding on phones: five names have to fit into 320 px.
         -->
         <NuxtLinkLocale
           :to="item.to"
-          class="focus-inset flex min-h-nav items-center justify-center border-t-4 border-transparent px-3 text-sm text-muted current:border-accent current:font-strong current:text-accent md:border-t-0 md:border-b-4"
+          class="focus-inset flex min-h-nav items-center justify-center border-t-4 border-transparent px-1 text-sm text-muted current:border-accent current:font-strong current:text-accent md:border-t-0 md:border-b-4 md:px-3"
         >
           {{ t(item.label) }}
         </NuxtLinkLocale>

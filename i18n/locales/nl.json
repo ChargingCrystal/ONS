@@ -20,11 +20,6 @@
     "comingSoon": "Deze pagina volgt binnenkort."
   },
   "pages": {
-    "home": {
-      "title": "Home",
-      "intro": "Jullie gezamenlijke planner voor een langeafstandsrelatie.",
-      "backendStatus": "Backendstatus"
-    },
     "dates": {
       "title": "Dates"
     },
@@ -230,6 +225,30 @@
       "confirm": "Ja, verwijderen",
       "cancel": "Annuleren",
       "done": "Locatie verwijderd."
+    }
+  },
+  "landing": {
+    "title": "Planner voor een relatie op afstand",
+    "description": "Ons is de webapp voor stellen met een relatie op afstand: samen dates plannen, afstand en middelpunt zien, aftellen tot de volgende date.",
+    "heading": "Jullie planner voor een relatie op afstand",
+    "subline": "Voor stellen die ver van elkaar wonen: plan samen jullie dates en weet altijd wanneer de volgende eraan komt.",
+    "register": "Registreren",
+    "signIn": "Inloggen",
+    "dashboard": "Naar het overzicht",
+    "pairing": "De een maakt jullie ruimte aan, de ander doet mee met een uitnodigingscode.",
+    "features": {
+      "dates": {
+        "title": "Samen dates plannen",
+        "text": "Verzamel jullie ideeën in een gedeelde lijst, geef ze een categorie en vink af wat jullie samen hebben gedaan."
+      },
+      "distance": {
+        "title": "Weten hoe ver het is",
+        "text": "Sla jullie locaties op en zie hoeveel kilometer er tussen jullie ligt en waar het midden is. Je eigen locatie kun je altijd verwijderen."
+      },
+      "countdown": {
+        "title": "Het aftellen is begonnen",
+        "text": "Het overzicht toont hoeveel dagen en uren het nog is tot jullie volgende date met een afgesproken tijd."
+      }
     }
   },
   "errors": {

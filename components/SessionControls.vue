@@ -14,10 +14,11 @@ const session = useSessionStore()
     >
       {{ t('auth.signIn') }}
     </NuxtLinkLocale>
+    <!-- px-2, like the link: with more room the header breaks into two lines at 320 px. -->
     <button
       v-else-if="session.isSignedIn"
       type="button"
-      class="min-h-touch rounded-md border border-field px-3 text-sm font-strong"
+      class="min-h-touch rounded-md border border-field px-2 text-sm font-strong"
       @click="session.signOut()"
     >
       {{ t('auth.signOut') }}

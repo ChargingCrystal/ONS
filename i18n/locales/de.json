@@ -112,6 +112,50 @@
       "left": "Du hast den Bereich verlassen."
     }
   },
+  "dates": {
+    "loading": "Eure Dates werden geladen …",
+    "retry": "Erneut versuchen",
+    "noSpace": "Dates plant ihr gemeinsam. Erstelle zuerst einen Bereich oder tritt einem bei.",
+    "list": "Eure Dates",
+    "empty": "Noch keine Dates. Plant euer erstes!",
+    "more": "Mehr laden",
+    "alreadyDeleted": "Dieses Date wurde schon gelöscht.",
+    "category": {
+      "dinner": "Essen",
+      "movie": "Film",
+      "walk": "Spaziergang",
+      "trip": "Ausflug",
+      "video_call": "Videoanruf",
+      "game": "Spiel",
+      "other": "Sonstiges"
+    },
+    "form": {
+      "title": "Neues Date",
+      "name": "Titel",
+      "category": "Kategorie",
+      "time": "Termin (optional)",
+      "timeHint": "Uhrzeit auf diesem Gerät. Angezeigt wird sie in der Zeitzone des jeweiligen Geräts.",
+      "submit": "Date hinzufügen",
+      "added": "Date hinzugefügt."
+    },
+    "card": {
+      "time": "Termin",
+      "noTime": "Noch kein Termin",
+      "status": {
+        "planned": "Geplant",
+        "done": "Erledigt"
+      },
+      "markDone": "Als erledigt markieren",
+      "markPlanned": "Wieder als geplant markieren",
+      "delete": "Löschen"
+    },
+    "delete": {
+      "title": "Date löschen?",
+      "text": "„{title}“ wird für euch beide gelöscht. Das lässt sich nicht rückgängig machen.",
+      "confirm": "Ja, löschen",
+      "cancel": "Abbrechen"
+    }
+  },
   "errors": {
     "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
     "network": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",
@@ -146,7 +190,10 @@
       "inviteCodeShape": "Ein Code hat 32 Zeichen: Ziffern und die Buchstaben a bis f.",
       "displayNameRequired": "Bitte gib einen Namen ein.",
       "displayNameTooLong": "Der Name darf höchstens {max} Zeichen lang sein.",
-      "displayNameInvalid": "Bitte gib einen Namen mit 1 bis {max} Zeichen ein."
+      "displayNameInvalid": "Bitte gib einen Namen mit 1 bis {max} Zeichen ein.",
+      "dateTitleRequired": "Bitte gib einen Titel ein.",
+      "dateTitleTooLong": "Der Titel darf höchstens {max} Zeichen haben.",
+      "dateTimeInvalid": "Bitte gib Datum und Uhrzeit vollständig ein oder lass das Feld ganz leer."
     },
     "space": {
       "alreadyInSpace": "Du bist schon in einem Bereich.",

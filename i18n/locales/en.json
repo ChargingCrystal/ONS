@@ -112,6 +112,50 @@
       "left": "You have left the space."
     }
   },
+  "dates": {
+    "loading": "Loading your dates …",
+    "retry": "Try again",
+    "noSpace": "You plan dates together. Create a space or join one first.",
+    "list": "Your dates",
+    "empty": "No dates yet. Plan your first one!",
+    "more": "Load more",
+    "alreadyDeleted": "This date has already been deleted.",
+    "category": {
+      "dinner": "Dinner",
+      "movie": "Movie",
+      "walk": "Walk",
+      "trip": "Trip",
+      "video_call": "Video call",
+      "game": "Game",
+      "other": "Other"
+    },
+    "form": {
+      "title": "New date",
+      "name": "Title",
+      "category": "Category",
+      "time": "Meeting time (optional)",
+      "timeHint": "Time on this device. Each device shows it in its own time zone.",
+      "submit": "Add date",
+      "added": "Date added."
+    },
+    "card": {
+      "time": "Meeting time",
+      "noTime": "No time set yet",
+      "status": {
+        "planned": "Planned",
+        "done": "Done"
+      },
+      "markDone": "Mark as done",
+      "markPlanned": "Mark as planned again",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete this date?",
+      "text": "“{title}” will be deleted for both of you. This cannot be undone.",
+      "confirm": "Yes, delete",
+      "cancel": "Cancel"
+    }
+  },
   "errors": {
     "unexpected": "Something went wrong. Please try again.",
     "network": "The server cannot be reached. Check your internet connection and try again.",
@@ -146,7 +190,10 @@
       "inviteCodeShape": "A code has 32 characters: digits and the letters a to f.",
       "displayNameRequired": "Please enter a name.",
       "displayNameTooLong": "The name can have {max} characters at most.",
-      "displayNameInvalid": "Please enter a name with 1 to {max} characters."
+      "displayNameInvalid": "Please enter a name with 1 to {max} characters.",
+      "dateTitleRequired": "Please enter a title.",
+      "dateTitleTooLong": "The title can have {max} characters at most.",
+      "dateTimeInvalid": "Please enter both date and time, or leave the field completely empty."
     },
     "space": {
       "alreadyInSpace": "You are already in a space.",

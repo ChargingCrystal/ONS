@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// On the dashboard and the location page: points to the space page as long as there is
-// no partner. It shows nothing while loading, after a failed load, and to a pair.
-// The pages load the space themselves (useDashboard, useLocation), so nothing is requested here.
+// On the dashboard, location and photos pages: points to the space page as long as there
+// is no partner. It shows nothing while loading, after a failed load, and to a pair.
+// The pages load the space themselves (in their composables), so nothing is requested here.
 const { t } = useI18n()
 const { state } = useSpace()
 

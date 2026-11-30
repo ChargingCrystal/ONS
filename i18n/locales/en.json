@@ -251,6 +251,48 @@
       }
     }
   },
+  "photos": {
+    "loading": "Loading your photos …",
+    "retry": "Try again",
+    "list": "Your photos",
+    "empty": "No photos yet. Upload your first one!",
+    "more": "Load more",
+    "alt": "Photo uploaded on {date}",
+    "openFull": "Open the full photo from {date} (new tab)",
+    "unavailable": "The image cannot be loaded right now.",
+    "reload": "Load again",
+    "alreadyDeleted": "This photo has already been deleted.",
+    "upload": {
+      "title": "Add a photo",
+      "hint": "JPEG, PNG or WebP up to 25 MB. Photos are made smaller. The place where they were taken and other extra data are removed.",
+      "choose": "Choose a photo",
+      "camera": "Take a photo",
+      "step": {
+        "preparing": "Step {number} of {total}: preparing the photo …",
+        "reserving": "Step {number} of {total}: reserving space …",
+        "uploading": "Step {number} of {total}: uploading the photo …",
+        "confirming": "Step {number} of {total}: finishing the upload …"
+      },
+      "progress": "Upload progress",
+      "keepOpen": "Please keep this tab open.",
+      "done": "Photo added.",
+      "failed": "The photo is not in the gallery yet.",
+      "retry": "Try the upload again",
+      "discard": "Discard the upload",
+      "leftover": {
+        "reservation": "Another attempt uses the space already reserved. If you discard the upload, that space stays blocked for about two hours.",
+        "file": "The photo may already be in storage. Try again: if you discard the upload, that storage space may stay occupied for good."
+      }
+    },
+    "delete": {
+      "open": "Delete",
+      "openNamed": "Delete: photo from {date}",
+      "title": "Delete this photo?",
+      "text": "The photo from {date} will be deleted for both of you. This cannot be undone.",
+      "confirm": "Yes, delete",
+      "cancel": "Cancel"
+    }
+  },
   "errors": {
     "unexpected": "Something went wrong. Please try again.",
     "network": "The server cannot be reached. Check your internet connection and try again.",
@@ -305,6 +347,15 @@
       "unavailable": "Your location is not available right now. Try again or enter the coordinates.",
       "timeout": "Finding your location took too long. Try again or enter the coordinates.",
       "unsupported": "This browser cannot find your location. Enter the coordinates."
+    },
+    "photo": {
+      "type": "This format is not supported. Choose a JPEG, PNG or WebP image. Please save HEIC photos as JPEG first.",
+      "tooLarge": "The file is larger than 25 MB. Choose a smaller photo.",
+      "unreadable": "This file cannot be read as an image. Choose another photo.",
+      "stillTooLarge": "The photo could not be made small enough. Choose another one.",
+      "upload": "Uploading to storage did not work. Check your connection.",
+      "mismatch": "The uploaded file did not arrive unchanged. Another attempt uploads it again.",
+      "lost": "The upload did not arrive. Another attempt uploads the photo again."
     }
   },
   "auth": {

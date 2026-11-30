@@ -251,6 +251,48 @@
       }
     }
   },
+  "photos": {
+    "loading": "Eure Fotos werden geladen …",
+    "retry": "Erneut versuchen",
+    "list": "Eure Fotos",
+    "empty": "Noch keine Fotos. Ladet euer erstes hoch!",
+    "more": "Mehr laden",
+    "alt": "Foto, hochgeladen am {date}",
+    "openFull": "Foto vom {date} in voller Größe öffnen (neuer Tab)",
+    "unavailable": "Das Bild lässt sich gerade nicht laden.",
+    "reload": "Erneut laden",
+    "alreadyDeleted": "Dieses Foto wurde schon gelöscht.",
+    "upload": {
+      "title": "Foto hinzufügen",
+      "hint": "JPEG, PNG oder WebP bis 25 MB. Fotos werden verkleinert. Aufnahmeort und andere Zusatzdaten werden dabei entfernt.",
+      "choose": "Foto auswählen",
+      "camera": "Foto aufnehmen",
+      "step": {
+        "preparing": "Schritt {number} von {total}: Foto wird vorbereitet …",
+        "reserving": "Schritt {number} von {total}: Platz wird reserviert …",
+        "uploading": "Schritt {number} von {total}: Foto wird hochgeladen …",
+        "confirming": "Schritt {number} von {total}: Upload wird abgeschlossen …"
+      },
+      "progress": "Fortschritt des Uploads",
+      "keepOpen": "Bitte lass diesen Tab offen.",
+      "done": "Foto hinzugefügt.",
+      "failed": "Das Foto ist noch nicht in der Galerie.",
+      "retry": "Upload erneut versuchen",
+      "discard": "Upload verwerfen",
+      "leftover": {
+        "reservation": "Ein neuer Versuch nutzt den schon reservierten Platz. Wenn du den Upload verwirfst, bleibt der Platz etwa zwei Stunden belegt.",
+        "file": "Das Foto liegt vielleicht schon im Speicher. Versuche es erneut: Wenn du den Upload verwirfst, kann dieser Speicherplatz dauerhaft belegt bleiben."
+      }
+    },
+    "delete": {
+      "open": "Löschen",
+      "openNamed": "Löschen: Foto vom {date}",
+      "title": "Foto löschen?",
+      "text": "Das Foto vom {date} wird für euch beide gelöscht. Das lässt sich nicht rückgängig machen.",
+      "confirm": "Ja, löschen",
+      "cancel": "Abbrechen"
+    }
+  },
   "errors": {
     "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
     "network": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",
@@ -305,6 +347,15 @@
       "unavailable": "Dein Standort ist gerade nicht verfügbar. Versuche es erneut oder trage die Koordinaten ein.",
       "timeout": "Die Standortsuche hat zu lange gedauert. Versuche es erneut oder trage die Koordinaten ein.",
       "unsupported": "Dieser Browser kann keinen Standort ermitteln. Trage die Koordinaten ein."
+    },
+    "photo": {
+      "type": "Dieses Format wird nicht unterstützt. Wähle ein JPEG-, PNG- oder WebP-Bild. HEIC-Fotos bitte vorher als JPEG speichern.",
+      "tooLarge": "Die Datei ist größer als 25 MB. Wähle ein kleineres Foto.",
+      "unreadable": "Diese Datei lässt sich nicht als Bild lesen. Wähle ein anderes Foto.",
+      "stillTooLarge": "Das Foto ließ sich nicht klein genug machen. Wähle ein anderes.",
+      "upload": "Das Hochladen in den Speicher hat nicht geklappt. Prüfe deine Verbindung.",
+      "mismatch": "Die hochgeladene Datei kam nicht unverändert an. Ein neuer Versuch lädt sie noch einmal hoch.",
+      "lost": "Der Upload ist nicht angekommen. Ein neuer Versuch lädt das Foto noch einmal hoch."
     }
   },
   "auth": {

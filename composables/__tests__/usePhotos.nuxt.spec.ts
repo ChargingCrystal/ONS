@@ -186,6 +186,37 @@ describe('refreshing', () => {
   })
 })
 
+describe('after an upload', () => {
+  test('shows the new photo even if an older refresh is still running', async () => {
+    const gallery = await loaded()
+    // This answer is from before the new photo.
+    const release = photos.holdNext('list')
+    const older = gallery.refresh()
+    await vi.waitFor(() => expect(photos.requests.list).toHaveBeenCalledTimes(2))
+    photos.seed(aPhoto(1))
+
+    const shown = gallery.showNewPhoto()
+    release()
+    await Promise.all([older, shown])
+
+    expect(names(gallery)).toEqual([photoId(1)])
+  })
+
+  test('shows the new photo if the first load is still running', async () => {
+    const release = photos.holdNext('list')
+    const gallery = usePhotos()
+    const first = gallery.load()
+    await vi.waitFor(() => expect(photos.requests.list).toHaveBeenCalledTimes(1))
+    photos.seed(aPhoto(1))
+
+    const shown = gallery.showNewPhoto()
+    release()
+    await Promise.all([first, shown])
+
+    expect(names(gallery)).toEqual([photoId(1)])
+  })
+})
+
 describe('an image that does not load', () => {
   async function onePhoto() {
     photos.seed(aPhoto(1))

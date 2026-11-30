@@ -3,7 +3,9 @@
 ## Frontend
 
 - **F2 Auth** (register, login, Google sign-in, logout, route protection): done (PR #7).
-- **F1 Pairing** (create a space, join with an invite, display names, leave a space): claimed by `Filionus`, branch `feat/pairing`, in progress.
+- **F1 Pairing** (create a space, join with an invite, display names, leave a space): done (PR #17).
+- **F4 Dates** (list, add, mark done, delete; cards on all screen sizes): claimed by `Filionus`, branch `feat/dates`, in progress.
+- **F4/F5 Dates table:** Lastenheft F4 asks for an interactive table. A desktop table view with sorting (`sort` and `order` exist in the API) comes later.
 
 ## Backend
 

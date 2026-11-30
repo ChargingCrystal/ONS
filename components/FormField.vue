@@ -3,7 +3,7 @@
 // Screen readers hear hint and error through aria-describedby.
 const props = defineProps<{
   label: string
-  type: 'email' | 'password' | 'text'
+  type: 'email' | 'password' | 'text' | 'datetime-local'
   autocomplete: string
   hint?: string
   error?: string
@@ -22,7 +22,11 @@ const describedBy = computed(() => {
   return ids.length ? ids.join(' ') : undefined
 })
 
-defineExpose({ focus: () => input.value?.focus() })
+defineExpose({
+  focus: () => input.value?.focus(),
+  // True while the browser cannot read the input, for example a half-filled date.
+  isIncomplete: () => input.value?.validity.badInput ?? false,
+})
 </script>
 
 <template>

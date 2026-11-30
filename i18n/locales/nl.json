@@ -112,6 +112,56 @@
       "left": "Je hebt de ruimte verlaten."
     }
   },
+  "dates": {
+    "loading": "Jullie dates worden geladen …",
+    "retry": "Opnieuw proberen",
+    "noSpace": "Dates plan je samen. Maak eerst een ruimte aan of sluit je bij een aan.",
+    "list": "Jullie dates",
+    "empty": "Nog geen dates. Plan jullie eerste!",
+    "more": "Meer laden",
+    "alreadyDeleted": "Deze date is al verwijderd.",
+    "category": {
+      "dinner": "Etentje",
+      "movie": "Film",
+      "walk": "Wandeling",
+      "trip": "Uitstapje",
+      "video_call": "Videobellen",
+      "game": "Spel",
+      "other": "Overig"
+    },
+    "form": {
+      "title": "Nieuwe date",
+      "name": "Titel",
+      "category": "Categorie",
+      "time": "Afspraaktijd (optioneel)",
+      "timeHint": "Tijd op dit apparaat. Elk apparaat toont die in zijn eigen tijdzone.",
+      "submit": "Date toevoegen",
+      "added": "Date toegevoegd.",
+      "addedHidden": "Date toegevoegd. Het filter verbergt deze."
+    },
+    "card": {
+      "time": "Afspraaktijd",
+      "noTime": "Nog geen tijd afgesproken",
+      "status": {
+        "planned": "Gepland",
+        "done": "Gedaan"
+      },
+      "markDone": "Als gedaan markeren",
+      "markPlanned": "Weer als gepland markeren",
+      "delete": "Verwijderen"
+    },
+    "delete": {
+      "title": "Date verwijderen?",
+      "text": "“{title}” wordt voor jullie allebei verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "confirm": "Ja, verwijderen",
+      "cancel": "Annuleren"
+    },
+    "emptyFiltered": "In deze categorie zijn nog geen dates.",
+    "filter": {
+      "label": "Filteren op categorie",
+      "all": "Alle categorieën"
+    }
+  },
   "errors": {
     "unexpected": "Er is iets misgegaan. Probeer het opnieuw.",
     "network": "De server is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.",
@@ -146,7 +196,10 @@
       "inviteCodeShape": "Een code heeft 32 tekens: cijfers en de letters a tot en met f.",
       "displayNameRequired": "Vul een naam in.",
       "displayNameTooLong": "De naam mag maximaal {max} tekens lang zijn.",
-      "displayNameInvalid": "Vul een naam in van 1 tot {max} tekens."
+      "displayNameInvalid": "Vul een naam in van 1 tot {max} tekens.",
+      "dateTitleRequired": "Vul een titel in.",
+      "dateTitleTooLong": "De titel mag maximaal {max} tekens lang zijn.",
+      "dateTimeInvalid": "Vul datum en tijd volledig in of laat het veld helemaal leeg."
     },
     "space": {
       "alreadyInSpace": "Je zit al in een ruimte.",

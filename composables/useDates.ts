@@ -1,0 +1,247 @@
+import type { CreateDateRequest, DateResponse, DatesResponse } from '../shared/api-contract'
+import type { DateCategory } from '../shared/date-categories'
+
+// How many dates the API returns at most in one answer.
+export const DATES_PAGE_SIZE = 50
+
+export type DateListStatus = 'loading' | 'failed' | 'noSpace' | 'ready'
+
+// What the form hands over. meetingTime is the raw value of the date and time input.
+export interface NewDate {
+  title: string
+  category: DateCategory
+  meetingTime: string
+}
+
+// The result of one action. The keys name texts to show where the person acted.
+export interface DateOutcome {
+  ok: boolean
+  messageKey?: string
+  titleError?: string
+  timeError?: string
+}
+
+// The shared date list (F4). Each caller gets its own list.
+//   const { status, dates, load, create } = useDates()
+export function useDates() {
+  const api = useApi()
+  const space = useSpace()
+
+  const status = ref<DateListStatus>('loading')
+  const dates = ref<DateResponse[]>([])
+  const hasMore = ref(false)
+  const loadingMore = ref(false)
+  // Message keys.
+  const loadError = ref<string>()
+  const moreError = ref<string>()
+  // About a date that has disappeared from the list.
+  const notice = ref<string>()
+
+  // Ids of the dates with a request on the way.
+  const pending = ref(new Set<string>())
+  // Ids that are gone. An answer that was already on the way must not bring them back.
+  const removed = new Set<string>()
+  // Only the answer to the newest load counts.
+  let newest = 0
+
+  function fetchPage(offset: number) {
+    return api<DatesResponse>('/api/dates', { query: { offset } })
+  }
+
+  function codeOf(error: unknown) {
+    return error instanceof ApiError ? error.code : undefined
+  }
+
+  function showNoSpace() {
+    status.value = 'noSpace'
+    dates.value = []
+    hasMore.value = false
+  }
+
+  // Turns a failed request into a message key. "no_space" changes the whole page instead.
+  function messageFor(error: unknown) {
+    if (codeOf(error) === 'no_space') {
+      showNoSpace()
+      return undefined
+    }
+    return error instanceof ApiError ? error.messageKey : 'errors.unexpected'
+  }
+
+  function failure(error: unknown): DateOutcome {
+    const messageKey = messageFor(error)
+    return messageKey ? { ok: false, messageKey } : { ok: false }
+  }
+
+  // Loads the first page.
+  async function load() {
+    newest += 1
+    const mine = newest
+    status.value = 'loading'
+    loadError.value = undefined
+    moreError.value = undefined
+
+    // Without a space the list is simply empty, so the space is asked as well.
+    const [, answer] = await Promise.all([
+      space.refresh(),
+      fetchPage(0).then(
+        page => ({ page, error: undefined }),
+        (error: unknown) => ({ page: undefined, error }),
+      ),
+    ])
+    if (mine !== newest) {
+      return
+    }
+
+    if (space.state.value.status === 'none') {
+      showNoSpace()
+      return
+    }
+    if (!answer.page) {
+      const messageKey = messageFor(answer.error)
+      if (messageKey) {
+        loadError.value = messageKey
+        status.value = 'failed'
+      }
+      return
+    }
+    removed.clear()
+    dates.value = answer.page
+    hasMore.value = answer.page.length === DATES_PAGE_SIZE
+    status.value = 'ready'
+  }
+
+  async function loadMore() {
+    if (loadingMore.value) {
+      return
+    }
+    loadingMore.value = true
+    moreError.value = undefined
+    const mine = newest
+    try {
+      // The next page starts after the dates that are already here.
+      const page = await fetchPage(dates.value.length)
+      if (mine !== newest) {
+        return
+      }
+      // The partner may have added dates meanwhile, which shifts the pages.
+      const known = new Set(dates.value.map(date => date.id))
+      const fresh = page.filter(date => !known.has(date.id) && !removed.has(date.id))
+      dates.value = [...dates.value, ...fresh]
+      hasMore.value = page.length === DATES_PAGE_SIZE
+    }
+    catch (error) {
+      moreError.value = messageFor(error)
+    }
+    finally {
+      loadingMore.value = false
+    }
+  }
+
+  function forget(id: string) {
+    removed.add(id)
+    dates.value = dates.value.filter(date => date.id !== id)
+  }
+
+  // The partner has deleted this date in the meantime.
+  function alreadyDeleted(id: string) {
+    forget(id)
+    notice.value = 'dates.alreadyDeleted'
+  }
+
+  async function create(input: NewDate): Promise<DateOutcome> {
+    const titleError = dateTitleError(input.title)
+    const timeError = meetingTimeError(input.meetingTime)
+    if (titleError || timeError) {
+      return { ok: false, titleError, timeError }
+    }
+    notice.value = undefined
+
+    const body: CreateDateRequest = { title: input.title.trim(), category: input.category, status: 'planned' }
+    const meetingAt = meetingAtFromInput(input.meetingTime)
+    if (meetingAt) {
+      body.meeting_at = meetingAt
+    }
+
+    try {
+      const created = await api<DateResponse>('/api/dates', { method: 'POST', body })
+      // The list shows the newest date first.
+      dates.value = [created, ...dates.value]
+      return { ok: true }
+    }
+    catch (error) {
+      return failure(error)
+    }
+  }
+
+  function isPending(id: string) {
+    return pending.value.has(id)
+  }
+
+  // Runs one request for one date. A second one for the same date is ignored meanwhile.
+  async function forDate(id: string, request: () => Promise<DateOutcome>): Promise<DateOutcome> {
+    if (isPending(id)) {
+      return { ok: false }
+    }
+    pending.value.add(id)
+    notice.value = undefined
+    try {
+      return await request()
+    }
+    finally {
+      pending.value.delete(id)
+    }
+  }
+
+  // Switches between planned and done.
+  function toggle(date: DateResponse) {
+    return forDate(date.id, async () => {
+      const next = date.status === 'done' ? 'planned' : 'done'
+      try {
+        const updated = await api<DateResponse>(`/api/dates/${date.id}`, { method: 'PATCH', body: { status: next } })
+        dates.value = dates.value.map(known => (known.id === updated.id ? updated : known))
+        return { ok: true }
+      }
+      catch (error) {
+        if (codeOf(error) === 'not_found') {
+          alreadyDeleted(date.id)
+          return { ok: false }
+        }
+        return failure(error)
+      }
+    })
+  }
+
+  function remove(date: DateResponse) {
+    return forDate(date.id, async () => {
+      try {
+        await api(`/api/dates/${date.id}`, { method: 'DELETE' })
+        forget(date.id)
+        return { ok: true }
+      }
+      catch (error) {
+        // Gone is gone: this is what the person wanted.
+        if (codeOf(error) === 'not_found') {
+          alreadyDeleted(date.id)
+          return { ok: true }
+        }
+        return failure(error)
+      }
+    })
+  }
+
+  return {
+    status,
+    dates,
+    hasMore,
+    loadingMore,
+    loadError,
+    moreError,
+    notice,
+    load,
+    loadMore,
+    create,
+    toggle,
+    remove,
+    isPending,
+  }
+}

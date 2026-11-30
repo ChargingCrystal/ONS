@@ -121,6 +121,7 @@ async function retry() {
       </section>
 
       <LocationForm
+        :has-mine="hasMine"
         :busy="busy"
         :locating="locating"
         :save="save"

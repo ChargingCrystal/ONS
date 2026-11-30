@@ -3,6 +3,8 @@
 import type { LocationOutcome, TypedLocation } from '../composables/useLocation'
 
 const props = defineProps<{
+  // True if the own location is saved.
+  hasMine: boolean
   // True while a change is on the way.
   busy: boolean
   // True while the browser is asked for the position.
@@ -24,6 +26,13 @@ const saved = ref(false)
 
 const latField = useTemplateRef('latField')
 const lonField = useTemplateRef('lonField')
+
+// "Saved" is no longer true once the location is gone, for example after deleting it.
+watch(() => props.hasMine, (hasMine) => {
+  if (!hasMine) {
+    saved.value = false
+  }
+})
 
 function clearMessages() {
   latError.value = undefined

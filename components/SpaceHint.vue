@@ -1,10 +1,9 @@
 <script setup lang="ts">
 // On the dashboard: points to the space page as long as there is no partner.
 // It shows nothing while loading, after a failed load, and to a pair.
+// The dashboard loads the space itself (useDashboard), so nothing is requested here.
 const { t } = useI18n()
-const { state, refresh } = useSpace()
-
-onMounted(() => refresh())
+const { state } = useSpace()
 
 const textKey = computed(() => {
   if (state.value.status === 'none') {

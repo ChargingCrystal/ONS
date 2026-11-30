@@ -2,46 +2,92 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { RouterLink } from 'vue-router'
+import { formatMeetingTime } from '../../composables/dateRules'
+import { aDashboard, fakeDashboardApi, monthsOf2026, withMeeting } from '../../composables/__tests__/fake-dashboard-api'
 import { createFakeAuth } from '../../composables/__tests__/fake-auth'
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
+import { button } from '../../composables/__tests__/form-helpers'
 import { resetSpace } from '../../composables/__tests__/reset-space'
 import DashboardPage from '../dashboard.vue'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
 mockNuxtImport('useSupabaseAuth', () => () => supabase.auth)
 
+// The pages are attached to the document so that focus works.
 enableAutoUnmount(afterEach)
 
 let backend: ReturnType<typeof fakeSpaceApi>
+let dashboard: ReturnType<typeof fakeDashboardApi>
+
+const paired = () => spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)])
 
 beforeEach(async () => {
   supabase.auth = createFakeAuth({ signedInAs: 'ann@example.org' }).auth
   resetSpace()
   backend = fakeSpaceApi()
+  dashboard = fakeDashboardApi()
   await useNuxtApp().$i18n.setLocale('de')
   await useRouter().push('/')
 })
 
-afterEach(() => backend.remove())
+afterEach(() => {
+  backend.remove()
+  dashboard.remove()
+  vi.restoreAllMocks()
+})
 
 async function open() {
   const page = await mountSuspended(DashboardPage, {
     route: '/dashboard',
+    attachTo: document.body,
     // The real link component builds the address.
     global: { stubs: { RouterLink } },
   })
-  await vi.waitFor(() => expect(backend.requests['GET /api/space']).toHaveBeenCalled())
+  await vi.waitFor(() => {
+    expect(backend.requests['GET /api/space']).toHaveBeenCalled()
+    expect(page.text()).not.toContain('wird geladen')
+  })
   await flushPromises()
   return page
 }
 
-describe('dashboard', () => {
+type Page = Awaited<ReturnType<typeof mountSuspended>>
+
+// A couple that sees the given dashboard.
+async function openPair(answer = aDashboard()) {
+  backend.space = paired()
+  dashboard.answer = answer
+  return await open()
+}
+
+// Everything on the page that leads somewhere or reports a failure.
+const links = (page: Page) => page.findAll('a').map(link => link.attributes('href'))
+const alerts = (page: Page) => page.findAll('[role="alert"]').map(alert => alert.text())
+const headings = (page: Page) => page.findAll('h2').map(heading => heading.text())
+
+// The rows of the chart with this caption, as "name value".
+function chart(page: Page, caption: string) {
+  const table = page.findAll('table').find(candidate => candidate.get('caption').text() === caption)
+  if (!table) {
+    throw new Error(`There is no chart "${caption}"`)
+  }
+  return table.findAll('tbody tr').map(row => `${row.get('th').text()} ${row.get('td').text()}`)
+}
+
+const MONTHS = 'Neu angelegte Dates pro Monat'
+const CATEGORIES = 'Dates nach Kategorie'
+
+describe('the space hint', () => {
   test('invites somebody without a space to set one up', async () => {
     const page = await open()
 
     await vi.waitFor(() => expect(page.text()).toContain('Erstelle einen gemeinsamen Bereich'))
     expect(page.get('a').text()).toBe('Zum Bereich')
-    expect(page.get('a').attributes('href')).toBe('/space')
+    // Nothing else: no countdown, no charts, no way to the dates.
+    expect(links(page)).toEqual(['/space'])
+    expect(headings(page)).toEqual([])
+    expect(page.find('table').exists()).toBe(false)
+    expect(alerts(page)).toEqual([])
   })
 
   test('reminds somebody who is still waiting', async () => {
@@ -49,21 +95,194 @@ describe('dashboard', () => {
     const page = await open()
 
     await vi.waitFor(() => expect(page.text()).toContain('wartet noch auf die zweite Person'))
-    expect(page.get('a').attributes('href')).toBe('/space')
+    // The hint comes first, then the dashboard with its two ways to the dates.
+    expect(links(page)).toEqual(['/space', '/dates', '/dates'])
+    expect(alerts(page)).toEqual([])
   })
 
   test('says nothing about the space to a pair', async () => {
-    backend.space = spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)])
-    const page = await open()
+    const page = await openPair()
 
-    expect(page.find('a').exists()).toBe(false)
+    expect(page.text()).not.toContain('wartet noch')
+    expect(page.text()).not.toContain('Erstelle einen gemeinsamen Bereich')
+    expect(links(page)).toEqual(['/dates', '/dates'])
+    expect(alerts(page)).toEqual([])
   })
 
   test('stays quiet when the space cannot be loaded', async () => {
     backend.failLoading()
     const page = await open()
 
-    expect(page.find('a').exists()).toBe(false)
-    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.text()).not.toContain('Erstelle einen gemeinsamen Bereich')
+    expect(links(page)).toEqual(['/dates', '/dates'])
+    expect(alerts(page)).toEqual([])
+  })
+
+  test('asks for the space only once', async () => {
+    await openPair()
+
+    expect(backend.requests['GET /api/space']).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('loading', () => {
+  test('says that it is loading', async () => {
+    backend.space = paired()
+    const release = dashboard.holdNext()
+    const page = await mountSuspended(DashboardPage, { route: '/dashboard', attachTo: document.body })
+
+    expect(page.get('h1').text()).toBe('Übersicht')
+    expect(page.get('[role="status"]').text()).toBe('Eure Übersicht wird geladen …')
+    release()
+    await vi.waitFor(() => expect(page.text()).not.toContain('wird geladen'))
+  })
+
+  test('shows only the failure, and offers to try again', async () => {
+    dashboard.failLoading()
+    const page = await openPair()
+
+    expect(alerts(page)).toEqual(['Der Server hat gerade ein Problem. Bitte versuche es später erneut.'])
+    expect(links(page)).toEqual([])
+    expect(headings(page)).toEqual([])
+    const retry = button(page, 'Erneut versuchen')
+    ;(retry.element as HTMLElement).focus()
+    await retry.trigger('click')
+
+    await vi.waitFor(() => expect(page.text()).toContain('Kein Treffen geplant.'))
+    expect(alerts(page)).toEqual([])
+    // The button is gone, so the focus moves to the heading instead of getting lost.
+    await vi.waitFor(() => expect(document.activeElement).toBe(page.get('h1').element))
+  })
+})
+
+describe('a new couple', () => {
+  test('sees that nothing is planned and where to start', async () => {
+    const page = await openPair()
+
+    expect(page.text()).toContain('Kein Treffen geplant.')
+    expect(page.text()).toContain('Noch keine Dates.')
+    expect(page.findAll('a').map(link => link.text())).toEqual(['Treffen planen', 'Erstes Date anlegen'])
+    expect(page.find('table').exists()).toBe(false)
+  })
+})
+
+describe('the countdown', () => {
+  test('names the next date, its time and what is left', async () => {
+    const meetingAt = '2027-01-15T16:00:00+00:00'
+    const page = await openPair(withMeeting(meetingAt))
+
+    expect(headings(page)).toContain('Euer nächstes Date')
+    expect(page.text()).toContain('Noch 45 Tage und 8 Stunden')
+    expect(page.text()).toContain('Wochenende in Utrecht')
+    expect(page.get('time').attributes('datetime')).toBe(meetingAt)
+    expect(page.get('time').text()).toBe(formatMeetingTime(meetingAt, 'de-DE'))
+    expect(page.text()).not.toContain('Kein Treffen geplant.')
+  })
+
+  test.each([
+    ['one day and one hour', '2026-12-02T09:00:00+00:00', 'Noch 1 Tag und 1 Stunde'],
+    ['full days', '2026-12-04T08:00:00+00:00', 'Noch 3 Tage'],
+  ])('words %s correctly', async (_name, meetingAt, text) => {
+    const page = await openPair(withMeeting(meetingAt))
+
+    expect(page.text()).toContain(text)
+    expect(page.text()).not.toContain('0 Stunde')
+  })
+
+  // Noon in UTC is the same calendar day as the server time in every zone from -8 to +11.
+  test('says "today" on the day of the meeting', async () => {
+    const page = await openPair(withMeeting('2026-12-01T12:00:00+00:00', { serverTime: '2026-12-01T09:00:00+00:00' }))
+
+    expect(page.text()).toContain('Heute!')
+    expect(page.text()).toContain('Noch 3 Stunden')
+  })
+
+  test('says "less than an hour" shortly before', async () => {
+    const page = await openPair(withMeeting('2026-12-01T12:30:00+00:00', { serverTime: '2026-12-01T12:00:00+00:00' }))
+
+    expect(page.text()).toContain('Weniger als eine Stunde')
+  })
+
+  test('says when the time has come', async () => {
+    const page = await openPair(withMeeting('2026-12-01T08:00:00+00:00'))
+
+    expect(page.text()).toContain('Es ist so weit!')
+    expect(page.text()).toContain('Wochenende in Utrecht')
+  })
+
+  test('follows the chosen language', async () => {
+    const page = await openPair(withMeeting('2026-12-04T10:00:00+00:00'))
+
+    await useNuxtApp().$i18n.setLocale('en')
+    await flushPromises()
+
+    expect(page.text()).toContain('3 days and 2 hours to go')
+  })
+})
+
+describe('the charts', () => {
+  const filled = () => aDashboard({
+    categoriesByMonth: [
+      { month: '2026-10', category: 'movie', total: 1 },
+      { month: '2026-11', category: 'movie', total: 2 },
+      { month: '2026-11', category: 'video_call', total: 4 },
+    ],
+    datesByMonth: monthsOf2026({ '2026-10': 1, '2026-11': 6 }),
+  })
+
+  test('show all twelve months with their numbers', async () => {
+    const page = await openPair(filled())
+
+    const rows = chart(page, MONTHS)
+    expect(rows).toHaveLength(12)
+    expect(rows[0]).toBe('Jan. 2026 0')
+    expect(rows.slice(9)).toEqual(['Okt. 2026 1', 'Nov. 2026 6', 'Dez. 2026 0'])
+  })
+
+  test('show each used category with its total, the largest first', async () => {
+    const page = await openPair(filled())
+
+    expect(chart(page, CATEGORIES)).toEqual(['Videoanruf 4', 'Film 3'])
+    expect(page.text()).not.toContain('Noch keine Dates.')
+  })
+
+  test('are tables with column names, so that they can be read aloud', async () => {
+    const page = await openPair(filled())
+
+    const columns = page.findAll('table').map(table => table.findAll('thead th').map(cell => cell.text()))
+    expect(columns).toEqual([['Monat', 'Anzahl'], ['Kategorie', 'Anzahl']])
+    expect(page.findAll('tbody th').every(cell => cell.attributes('scope') === 'row')).toBe(true)
+  })
+
+  test('follow the chosen language', async () => {
+    const page = await openPair(filled())
+
+    await useNuxtApp().$i18n.setLocale('nl')
+    await flushPromises()
+
+    expect(chart(page, 'Dates per categorie')).toEqual(['Videobellen 4', 'Film 3'])
+    expect(chart(page, 'Nieuwe dates per maand')[10]).toBe('nov 2026 6')
+  })
+
+  // Dates from more than a year ago count for the categories, but not for any month.
+  test('stay when all dates are older than twelve months', async () => {
+    const page = await openPair(aDashboard({
+      categoriesByMonth: [{ month: '2025-01', category: 'walk', total: 2 }],
+    }))
+
+    expect(chart(page, CATEGORIES)).toEqual(['Spaziergang 2'])
+    expect(page.text()).not.toContain('Noch keine Dates.')
+  })
+})
+
+describe('coming back to the page', () => {
+  test('shows the new numbers', async () => {
+    const page = await openPair()
+    dashboard.answer = withMeeting('2026-12-04T08:00:00+00:00')
+
+    window.dispatchEvent(new Event('focus'))
+
+    await vi.waitFor(() => expect(page.text()).toContain('Noch 3 Tage'))
+    expect(dashboard.request).toHaveBeenCalledTimes(2)
   })
 })

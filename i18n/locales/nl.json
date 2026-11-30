@@ -162,6 +162,31 @@
       "all": "Alle categorieën"
     }
   },
+  "dashboard": {
+    "loading": "Jullie overzicht wordt geladen …",
+    "retry": "Opnieuw proberen",
+    "countdown": {
+      "title": "Jullie volgende date",
+      "none": "Geen ontmoeting gepland.",
+      "plan": "Ontmoeting plannen",
+      "today": "Vandaag!",
+      "reached": "Het is zover!",
+      "days": "{n} dag | {n} dagen",
+      "hours": "{n} uur | {n} uur",
+      "and": "{days} en {hours}",
+      "left": "Nog {time}",
+      "lessThanHour": "Minder dan een uur"
+    },
+    "charts": {
+      "empty": "Nog geen dates. Bij de eerste date verschijnen hier jullie statistieken.",
+      "add": "Eerste date toevoegen",
+      "months": "Nieuwe dates per maand",
+      "month": "Maand",
+      "categories": "Dates per categorie",
+      "category": "Categorie",
+      "count": "Aantal"
+    }
+  },
   "errors": {
     "unexpected": "Er is iets misgegaan. Probeer het opnieuw.",
     "network": "De server is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.",

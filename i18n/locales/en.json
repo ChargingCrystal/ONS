@@ -162,6 +162,31 @@
       "all": "All categories"
     }
   },
+  "dashboard": {
+    "loading": "Loading your overview …",
+    "retry": "Try again",
+    "countdown": {
+      "title": "Your next date",
+      "none": "No meeting planned.",
+      "plan": "Plan a meeting",
+      "today": "Today!",
+      "reached": "It is time!",
+      "days": "{n} day | {n} days",
+      "hours": "{n} hour | {n} hours",
+      "and": "{days} and {hours}",
+      "left": "{time} to go",
+      "lessThanHour": "Less than an hour to go"
+    },
+    "charts": {
+      "empty": "No dates yet. Your statistics appear here with the first one.",
+      "add": "Add your first date",
+      "months": "New dates per month",
+      "month": "Month",
+      "categories": "Dates by category",
+      "category": "Category",
+      "count": "Number"
+    }
+  },
   "errors": {
     "unexpected": "Something went wrong. Please try again.",
     "network": "The server cannot be reached. Check your internet connection and try again.",

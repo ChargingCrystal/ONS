@@ -162,6 +162,31 @@
       "all": "Alle Kategorien"
     }
   },
+  "dashboard": {
+    "loading": "Eure Übersicht wird geladen …",
+    "retry": "Erneut versuchen",
+    "countdown": {
+      "title": "Euer nächstes Date",
+      "none": "Kein Treffen geplant.",
+      "plan": "Treffen planen",
+      "today": "Heute!",
+      "reached": "Es ist so weit!",
+      "days": "{n} Tag | {n} Tage",
+      "hours": "{n} Stunde | {n} Stunden",
+      "and": "{days} und {hours}",
+      "left": "Noch {time}",
+      "lessThanHour": "Weniger als eine Stunde"
+    },
+    "charts": {
+      "empty": "Noch keine Dates. Mit dem ersten Date erscheinen hier eure Statistiken.",
+      "add": "Erstes Date anlegen",
+      "months": "Neu angelegte Dates pro Monat",
+      "month": "Monat",
+      "categories": "Dates nach Kategorie",
+      "category": "Kategorie",
+      "count": "Anzahl"
+    }
+  },
   "errors": {
     "unexpected": "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
     "network": "Keine Verbindung zum Server. Prüfe deine Internetverbindung und versuche es erneut.",

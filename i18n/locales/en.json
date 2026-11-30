@@ -20,11 +20,6 @@
     "comingSoon": "This page is coming soon."
   },
   "pages": {
-    "home": {
-      "title": "Home",
-      "intro": "Your shared planner for a long-distance relationship.",
-      "backendStatus": "Backend status"
-    },
     "dates": {
       "title": "Dates"
     },
@@ -230,6 +225,30 @@
       "confirm": "Yes, delete",
       "cancel": "Cancel",
       "done": "Location deleted."
+    }
+  },
+  "landing": {
+    "title": "Planner for long-distance couples",
+    "description": "Ons is the web app for long-distance couples: plan dates together, see the distance and midpoint, and count down to your next date.",
+    "heading": "Your planner for a long-distance relationship",
+    "subline": "For couples who live far apart: plan your dates together and always know when the next one is coming up.",
+    "register": "Register",
+    "signIn": "Sign in",
+    "dashboard": "Go to overview",
+    "pairing": "One of you creates your space, the other joins with an invite code.",
+    "features": {
+      "dates": {
+        "title": "Plan dates together",
+        "text": "Collect your ideas in a shared list, sort them into categories and tick off what you have done together."
+      },
+      "distance": {
+        "title": "Know how far it is",
+        "text": "Save your locations and see how many kilometres lie between you and where the middle is. You can delete your own location at any time."
+      },
+      "countdown": {
+        "title": "The countdown is on",
+        "text": "Your overview shows how many days and hours are left until your next date with a set time."
+      }
     }
   },
   "errors": {

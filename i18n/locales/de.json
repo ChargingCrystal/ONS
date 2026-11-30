@@ -20,11 +20,6 @@
     "comingSoon": "Diese Seite folgt bald."
   },
   "pages": {
-    "home": {
-      "title": "Start",
-      "intro": "Euer gemeinsamer Planer für die Fernbeziehung.",
-      "backendStatus": "Backend-Status"
-    },
     "dates": {
       "title": "Dates"
     },
@@ -230,6 +225,30 @@
       "confirm": "Ja, löschen",
       "cancel": "Abbrechen",
       "done": "Standort gelöscht."
+    }
+  },
+  "landing": {
+    "title": "Planer für die Fernbeziehung",
+    "description": "Ons ist die Web-App für Paare in einer Fernbeziehung: Dates gemeinsam planen, Entfernung und Mittelpunkt sehen, Countdown bis zum nächsten Date.",
+    "heading": "Euer Planer für die Fernbeziehung",
+    "subline": "Für Paare, die weit voneinander entfernt leben: Plant eure Dates gemeinsam und behaltet im Blick, wann das nächste ansteht.",
+    "register": "Registrieren",
+    "signIn": "Anmelden",
+    "dashboard": "Zur Übersicht",
+    "pairing": "Eine Person erstellt euren Bereich, die andere tritt mit einem Einladungscode bei.",
+    "features": {
+      "dates": {
+        "title": "Dates gemeinsam planen",
+        "text": "Sammelt eure Ideen in einer gemeinsamen Liste, ordnet sie Kategorien zu und hakt ab, was ihr erlebt habt."
+      },
+      "distance": {
+        "title": "Wissen, wie weit es ist",
+        "text": "Speichert eure Standorte und seht, wie viele Kilometer zwischen euch liegen und wo die Mitte ist. Den eigenen Standort könnt ihr jederzeit löschen."
+      },
+      "countdown": {
+        "title": "Der Countdown läuft",
+        "text": "Die Übersicht zeigt, wie viele Tage und Stunden es noch bis zu eurem nächsten Date mit Termin sind."
+      }
     }
   },
   "errors": {

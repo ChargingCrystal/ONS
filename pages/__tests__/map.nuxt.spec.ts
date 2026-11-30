@@ -71,6 +71,11 @@ function section(page: Page, heading: string) {
   return found
 }
 
+// What the form announces. Looked up in the form only: the sentence for "nothing saved"
+// ends with the same words.
+const formStatus = (page: Page) => section(page, FORM).get('[role="status"]').text()
+const announcesSaved = (page: Page) => vi.waitFor(() => expect(formStatus(page)).toBe('Standort gespeichert.'))
+
 const DISTANCE = 'Entfernung'
 const FORM = 'Standort festlegen'
 const NOTHING_SAVED = 'Du hast noch keinen Standort gespeichert.'
@@ -252,7 +257,7 @@ describe('using the current location', () => {
     expect(page.text()).toContain('Standort wird ermittelt …')
     expect(button(page, USE).attributes('aria-disabled')).toBe('true')
     browser.succeed(52.412345, 12.535)
-    await shows(page, 'Standort gespeichert.')
+    await announcesSaved(page)
     expect(places.requests.put).toHaveBeenCalledWith({ lat: 52.41, lon: 12.54 })
     expect(section(page, DISTANCE).text()).toContain(SAVED)
     expect(page.text()).not.toContain('Standort wird ermittelt')
@@ -327,7 +332,7 @@ describe('typing coordinates', () => {
 
     await submit(page, '52,41', '12,53')
 
-    await shows(page, 'Standort gespeichert.')
+    await announcesSaved(page)
     expect(places.requests.put).toHaveBeenCalledWith({ lat: 52.41, lon: 12.53 })
     expect((field(page, 'Breitengrad').element as HTMLInputElement).value).toBe('')
     expect((field(page, 'Längengrad').element as HTMLInputElement).value).toBe('')
@@ -343,7 +348,7 @@ describe('typing coordinates', () => {
     await vi.waitFor(() => expect(alerts(page)).toHaveLength(1))
     expect(section(page, FORM).get('[role="alert"]').text()).toContain('Der Server hat gerade ein Problem')
     expect((field(page, 'Breitengrad').element as HTMLInputElement).value).toBe('52,41')
-    expect(page.text()).not.toContain('Standort gespeichert.')
+    expect(formStatus(page)).toBe('')
   })
 })
 

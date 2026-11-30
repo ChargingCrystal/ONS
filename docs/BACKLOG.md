@@ -6,7 +6,12 @@
 - **F1 Pairing** (create a space, join with an invite, display names, leave a space): done (PR #17).
 - **F4 Dates** (list, add, mark done, delete, category filter; cards on all screen sizes): done (PR #18).
 - **F4/F5 Dates table:** Lastenheft F4 asks for an interactive table. A desktop table view with sorting (`sort` and `order` exist in the API) comes later.
-- **F7/F8 Dashboard** (countdown, dates created per month, category totals): claimed by `Filionus`, branch `feat/dashboard`, in progress.
+- **F7/F8 Dashboard** (countdown, dates created per month, category totals): done (PR #19).
+- **F6 Location** (save and delete the own location, distance and midpoint, link to OpenStreetMap; no map):
+  claimed by `Filionus`, branch `feat/location`, in progress.
+- **F6 Map view, open requirement (Must):** Lastenheft F6 asks for a map view of both partners' locations, and the
+  course brief asks for geo information. F6 is not fulfilled until the map exists. The map library (Leaflet or
+  MapLibre) is still to be chosen.
 - **F8 Statistics, still open:** Lastenheft F8 asks for at least two chart types (both charts are bar charts so far),
   categories over time (`categoriesByMonth` has the months) and the trend until the next meeting (needs data from the
   backend, see B7).

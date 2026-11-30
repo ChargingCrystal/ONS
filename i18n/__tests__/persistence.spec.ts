@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { fetch, setup } from '@nuxt/test-utils/e2e'
+import { Window } from 'happy-dom'
 import { describe, expect, test } from 'vitest'
 
 // Builds the app once and sends real HTTP requests to it.
@@ -79,17 +80,81 @@ describe('returning visit', () => {
   })
 })
 
+// What the server has to send for each language.
+const landingPages = [
+  {
+    path: '/',
+    language: 'de-DE',
+    prefix: '',
+    title: 'Planer für die Fernbeziehung · Ons',
+    description: 'Ons ist die Web-App für Paare in einer Fernbeziehung: Dates gemeinsam planen, '
+      + 'Entfernung und Mittelpunkt sehen, Countdown bis zum nächsten Date.',
+    heading: 'Euer Planer für die Fernbeziehung',
+    actions: ['Registrieren', 'Anmelden'],
+    features: ['Dates gemeinsam planen', 'Wissen, wie weit es ist', 'Der Countdown läuft'],
+  },
+  {
+    path: '/en',
+    language: 'en-GB',
+    prefix: '/en',
+    title: 'Planner for long-distance couples · Ons',
+    description: 'Ons is the web app for long-distance couples: plan dates together, see the distance '
+      + 'and midpoint, and count down to your next date.',
+    heading: 'Your planner for a long-distance relationship',
+    actions: ['Register', 'Sign in'],
+    features: ['Plan dates together', 'Know how far it is', 'The countdown is on'],
+  },
+  {
+    path: '/nl',
+    language: 'nl-NL',
+    prefix: '/nl',
+    title: 'Planner voor een relatie op afstand · Ons',
+    description: 'Ons is de webapp voor stellen met een relatie op afstand: samen dates plannen, '
+      + 'afstand en middelpunt zien, aftellen tot de volgende date.',
+    heading: 'Jullie planner voor een relatie op afstand',
+    actions: ['Registreren', 'Inloggen'],
+    features: ['Samen dates plannen', 'Weten hoe ver het is', 'Het aftellen is begonnen'],
+  },
+]
+
+// Reads the HTML the way a search engine would, without running any script.
+function parse(html: string) {
+  const window = new Window()
+  return new window.DOMParser().parseFromString(html, 'text/html')
+}
+
 describe('the landing page', () => {
-  test.each([
-    ['/', 'de-DE', 'Start'],
-    ['/en', 'en-GB', 'Home'],
-    ['/nl', 'nl-NL', 'Home'],
-  ])('%s is rendered on the server in %s', async (path, language, heading) => {
-    const response = await visit(path, { saved: language.slice(0, 2) })
+  test.each(landingPages)('$path is rendered on the server in $language', async (expected) => {
+    const response = await visit(expected.path, { saved: expected.language.slice(0, 2) })
+    const page = parse(response.body)
+    const texts = (selector: string) => [...page.querySelectorAll(selector)].map(node => node.textContent.trim())
+
     expect(response.status).toBe(200)
-    expect(response.body).toContain(`lang="${language}"`)
-    expect(response.body).toMatch(new RegExp(`<h1[^>]*>${heading}</h1>`))
-    expect(response.body).toContain(`<title>${heading} · Ons</title>`)
+    expect(page.documentElement.getAttribute('lang')).toBe(expected.language)
+    expect(page.title).toBe(expected.title)
+    expect(texts('h1')).toEqual([expected.heading])
+    expect(texts('main h2')).toEqual(expected.features)
+
+    // The server cannot know the session, so it always offers registering and signing in.
+    expect(texts('main a')).toEqual(expected.actions)
+    expect([...page.querySelectorAll('main a')].map(link => link.getAttribute('href')))
+      .toEqual([`${expected.prefix}/register`, `${expected.prefix}/login`])
+  })
+
+  test.each(landingPages)('$path describes itself for search engines', async (expected) => {
+    const response = await visit(expected.path, { saved: expected.language.slice(0, 2) })
+
+    const descriptions = parse(response.body).querySelectorAll('meta[name="description"]')
+
+    expect(descriptions).toHaveLength(1)
+    expect(descriptions[0]!.getAttribute('content')).toBe(expected.description)
+    expect(expected.description.length).toBeLessThanOrEqual(160)
+  })
+
+  test('no longer links to the health check', async () => {
+    const response = await visit('/', { saved: 'de' })
+
+    expect(response.body).not.toContain('/api/health')
   })
 
   test('contains no SEO link tags yet, because those need a fixed base URL (F10)', async () => {

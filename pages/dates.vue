@@ -9,7 +9,11 @@ const {
   loadError,
   moreError,
   notice,
+  category,
+  filtering,
+  filterError,
   load,
+  filterBy,
   loadMore,
   create,
   toggle,
@@ -50,6 +54,11 @@ watch(status, (_status, previous) => {
 // "Try again" disappears as soon as it is pressed.
 async function retry() {
   await load()
+  await keepFocus()
+}
+
+async function retryFilter() {
+  await filterBy(category.value)
   await keepFocus()
 }
 
@@ -142,20 +151,42 @@ watch(() => dates.value.map(date => date.id), (ids, previous) => {
         >
           {{ t('dates.list') }}
         </h2>
+        <DateCategoryFilter
+          :model-value="category"
+          @update:model-value="filterBy"
+        />
         <!-- Stays in the page, so that screen readers announce every change. -->
         <p
           role="status"
           class="empty:sr-only"
           :class="{ 'rounded-md border border-field bg-surface p-4': notice }"
         >
-          {{ notice ? t(notice) : '' }}
+          {{ filtering ? t('dates.loading') : notice ? t(notice) : '' }}
         </p>
 
+        <div
+          v-if="filterError"
+          class="flex max-w-form flex-col gap-4"
+        >
+          <p
+            role="alert"
+            class="rounded-md border-2 border-danger bg-surface p-4 text-danger"
+          >
+            {{ t(filterError) }}
+          </p>
+          <button
+            type="button"
+            class="min-h-touch rounded-md bg-accent px-4 font-strong text-on-accent"
+            @click="retryFilter"
+          >
+            {{ t('dates.retry') }}
+          </button>
+        </div>
         <p
-          v-if="dates.length === 0 && !hasMore"
+          v-else-if="dates.length === 0 && !hasMore && !filtering"
           class="text-muted"
         >
-          {{ t('dates.empty') }}
+          {{ category ? t('dates.emptyFiltered') : t('dates.empty') }}
         </p>
         <!-- One column on phones, two from the "md" breakpoint on. -->
         <ul
@@ -185,7 +216,7 @@ watch(() => dates.value.map(date => date.id), (ids, previous) => {
         </p>
         <!-- aria-disabled, because a disabled button would lose the keyboard focus. -->
         <button
-          v-if="hasMore"
+          v-if="hasMore && !filtering"
           type="button"
           :aria-disabled="loadingMore"
           class="min-h-touch rounded-md border border-field bg-surface px-4 font-strong aria-disabled:cursor-wait aria-disabled:faded md:self-start"

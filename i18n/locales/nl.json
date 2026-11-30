@@ -136,7 +136,8 @@
       "time": "Afspraaktijd (optioneel)",
       "timeHint": "Tijd op dit apparaat. Elk apparaat toont die in zijn eigen tijdzone.",
       "submit": "Date toevoegen",
-      "added": "Date toegevoegd."
+      "added": "Date toegevoegd.",
+      "addedHidden": "Date toegevoegd. Het filter verbergt deze."
     },
     "card": {
       "time": "Afspraaktijd",
@@ -154,6 +155,11 @@
       "text": "“{title}” wordt voor jullie allebei verwijderd. Dit kan niet ongedaan worden gemaakt.",
       "confirm": "Ja, verwijderen",
       "cancel": "Annuleren"
+    },
+    "emptyFiltered": "In deze categorie zijn nog geen dates.",
+    "filter": {
+      "label": "Filteren op categorie",
+      "all": "Alle categorieën"
     }
   },
   "errors": {

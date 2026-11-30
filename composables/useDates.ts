@@ -19,6 +19,8 @@ export interface DateOutcome {
   messageKey?: string
   titleError?: string
   timeError?: string
+  // True if the new date was saved but does not match the chosen category.
+  hidden?: boolean
 }
 
 // The shared date list (F4). Each caller gets its own list.
@@ -37,17 +39,24 @@ export function useDates() {
   // About a date that has disappeared from the list.
   const notice = ref<string>()
 
+  // The chosen category. Undefined shows all of them.
+  const category = ref<DateCategory>()
+  // True while the list for a new choice is on the way.
+  const filtering = ref(false)
+  const filterError = ref<string>()
+
   // Ids of the dates with a request on the way.
   const pending = ref(new Set<string>())
   // Ids that are gone. An answer that was already on the way must not bring them back.
   const removed = new Set<string>()
-  // Only the answer to the newest load counts.
+  // Only the answer to the newest load or filter choice counts.
   let newest = 0
   // Counts changes to the list. A refresh that started before a change is outdated.
   let changes = 0
 
   function fetchPage(offset: number) {
-    return api<DatesResponse>('/api/dates', { query: { offset } })
+    // An undefined category is left out of the request.
+    return api<DatesResponse>('/api/dates', { query: { offset, category: category.value } })
   }
 
   function codeOf(error: unknown) {
@@ -74,6 +83,14 @@ export function useDates() {
     return messageKey ? { ok: false, messageKey } : { ok: false }
   }
 
+  // A first page replaces everything that was there before.
+  function show(page: DatesResponse) {
+    removed.clear()
+    dates.value = page
+    hasMore.value = page.length === DATES_PAGE_SIZE
+    status.value = 'ready'
+  }
+
   // Loads the first page.
   async function load() {
     newest += 1
@@ -81,6 +98,8 @@ export function useDates() {
     status.value = 'loading'
     loadError.value = undefined
     moreError.value = undefined
+    filtering.value = false
+    filterError.value = undefined
 
     // Without a space the list is simply empty, so the space is asked as well.
     const [, answer] = await Promise.all([
@@ -106,10 +125,36 @@ export function useDates() {
       }
       return
     }
-    removed.clear()
-    dates.value = answer.page
-    hasMore.value = answer.page.length === DATES_PAGE_SIZE
-    status.value = 'ready'
+    show(answer.page)
+  }
+
+  // Shows one category, or all of them. The page stays on screen meanwhile.
+  async function filterBy(next: DateCategory | undefined) {
+    category.value = next
+    newest += 1
+    const mine = newest
+    filtering.value = true
+    filterError.value = undefined
+    moreError.value = undefined
+    try {
+      const page = await fetchPage(0)
+      if (mine === newest) {
+        show(page)
+      }
+    }
+    catch (error) {
+      if (mine === newest) {
+        // The list on screen belongs to the previous choice.
+        dates.value = []
+        hasMore.value = false
+        filterError.value = messageFor(error)
+      }
+    }
+    finally {
+      if (mine === newest) {
+        filtering.value = false
+      }
+    }
   }
 
   // The first pages, as many as asked for. The last short page ends the list.
@@ -128,7 +173,7 @@ export function useDates() {
   // Reads the list again without leaving the screen, for somebody who comes back.
   // If it fails, what is on screen stays.
   async function refresh() {
-    if (status.value === 'loading') {
+    if (status.value === 'loading' || filtering.value) {
       return
     }
     const mine = newest
@@ -154,11 +199,13 @@ export function useDates() {
     hasMore.value = answer.hasNext
     loadError.value = undefined
     moreError.value = undefined
+    filterError.value = undefined
     status.value = 'ready'
   }
 
   async function loadMore() {
-    if (loadingMore.value) {
+    // While filtering, the list on screen is not the one to continue.
+    if (loadingMore.value || filtering.value) {
       return
     }
     loadingMore.value = true
@@ -214,6 +261,9 @@ export function useDates() {
     try {
       const created = await api<DateResponse>('/api/dates', { method: 'POST', body })
       changes += 1
+      if (category.value && created.category !== category.value) {
+        return { ok: true, hidden: true }
+      }
       // The list shows the newest date first. A refresh may have brought it already.
       dates.value = [created, ...dates.value.filter(date => date.id !== created.id)]
       return { ok: true }
@@ -288,7 +338,11 @@ export function useDates() {
     loadError,
     moreError,
     notice,
+    category,
+    filtering,
+    filterError,
     load,
+    filterBy,
     loadMore,
     refresh,
     create,

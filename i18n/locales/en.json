@@ -136,7 +136,8 @@
       "time": "Meeting time (optional)",
       "timeHint": "Time on this device. Each device shows it in its own time zone.",
       "submit": "Add date",
-      "added": "Date added."
+      "added": "Date added.",
+      "addedHidden": "Date added. The filter hides it."
     },
     "card": {
       "time": "Meeting time",
@@ -154,6 +155,11 @@
       "text": "“{title}” will be deleted for both of you. This cannot be undone.",
       "confirm": "Yes, delete",
       "cancel": "Cancel"
+    },
+    "emptyFiltered": "There are no dates in this category yet.",
+    "filter": {
+      "label": "Filter by category",
+      "all": "All categories"
     }
   },
   "errors": {

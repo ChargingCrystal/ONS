@@ -136,7 +136,8 @@
       "time": "Termin (optional)",
       "timeHint": "Uhrzeit auf diesem Gerät. Angezeigt wird sie in der Zeitzone des jeweiligen Geräts.",
       "submit": "Date hinzufügen",
-      "added": "Date hinzugefügt."
+      "added": "Date hinzugefügt.",
+      "addedHidden": "Date hinzugefügt. Der Filter blendet es aus."
     },
     "card": {
       "time": "Termin",
@@ -154,6 +155,11 @@
       "text": "„{title}“ wird für euch beide gelöscht. Das lässt sich nicht rückgängig machen.",
       "confirm": "Ja, löschen",
       "cancel": "Abbrechen"
+    },
+    "emptyFiltered": "In dieser Kategorie gibt es noch keine Dates.",
+    "filter": {
+      "label": "Nach Kategorie filtern",
+      "all": "Alle Kategorien"
     }
   },
   "errors": {

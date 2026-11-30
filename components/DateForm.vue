@@ -19,7 +19,8 @@ const meetingTime = ref('')
 const titleError = ref<string>()
 const timeError = ref<string>()
 const failure = ref<string>()
-const added = ref(false)
+// Message key after a date was saved.
+const added = ref<string>()
 const pending = ref(false)
 
 const titleField = useTemplateRef('titleField')
@@ -33,7 +34,7 @@ async function submit() {
   titleError.value = undefined
   timeError.value = undefined
   failure.value = undefined
-  added.value = false
+  added.value = undefined
 
   // A half-filled date and time input has an empty value, which would drop the time
   // unnoticed. Passing "incomplete" instead lets the check reject it.
@@ -48,7 +49,7 @@ async function submit() {
     title.value = ''
     category.value = 'other'
     meetingTime.value = ''
-    added.value = true
+    added.value = outcome.hidden ? 'dates.form.addedHidden' : 'dates.form.added'
     return
   }
   titleError.value = outcome.titleError
@@ -141,7 +142,7 @@ async function submit() {
       role="status"
       class="text-muted empty:sr-only"
     >
-      {{ added ? t('dates.form.added') : '' }}
+      {{ added ? t(added) : '' }}
     </p>
   </form>
 </template>

@@ -60,11 +60,15 @@ async function retry() {
   await keepFocus()
 }
 
+// Counts the photos deleted here. The upload area then drops its "added" message.
+const deletions = ref(0)
+
 // After deleting, the focus always goes to the gallery. Some browsers do not focus a
 // button that is clicked, so this cannot depend on where the focus was before.
 async function removeAndKeepFocus(photo: Parameters<typeof remove>[0]) {
   const outcome = await remove(photo)
   if (outcome.ok) {
+    deletions.value += 1
     await keepFocus()
   }
   return outcome
@@ -105,7 +109,7 @@ watch(() => photos.value.map(photo => photo.name), (names, previous) => {
       v-if="status === 'ready' || status === 'failed'"
       class="mt-4 flex flex-col gap-8"
     >
-      <PhotoUploader />
+      <PhotoUploader :deletions="deletions" />
 
       <div
         v-if="status === 'failed' && loadError"

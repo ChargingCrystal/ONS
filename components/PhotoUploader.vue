@@ -2,6 +2,11 @@
 // Choosing a photo, and following its upload until it is in the gallery.
 import type { UploadStep } from '../stores/photoUpload'
 
+const props = defineProps<{
+  // How many photos have been deleted while this page is open.
+  deletions: number
+}>()
+
 const { t } = useI18n()
 const { step, pending, failure, selectionError, completed, leftover, select, retry, discard } = usePhotoUpload()
 
@@ -21,6 +26,11 @@ const blocked = computed(() => Boolean(step.value) || pending.value)
 
 watch(completed, () => {
   added.value = true
+})
+
+// After a deletion, "photo added" would sound as if that photo were still there.
+watch(() => props.deletions, () => {
+  added.value = false
 })
 
 function open(input: HTMLInputElement | null) {

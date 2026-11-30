@@ -76,7 +76,7 @@ watch(() => dates.value.length, (length, previous) => {
 
     <div
       v-if="status === 'noSpace'"
-      class="flex max-w-form flex-col gap-2 rounded-md border border-field bg-surface p-4"
+      class="mt-4 flex max-w-form flex-col gap-2 rounded-md border border-field bg-surface p-4"
     >
       <p>{{ t('dates.noSpace') }}</p>
       <NuxtLinkLocale
@@ -89,7 +89,7 @@ watch(() => dates.value.length, (length, previous) => {
 
     <div
       v-else-if="status === 'failed' && loadError"
-      class="flex max-w-form flex-col gap-4"
+      class="mt-4 flex max-w-form flex-col gap-4"
     >
       <p
         role="alert"
@@ -108,7 +108,7 @@ watch(() => dates.value.length, (length, previous) => {
 
     <div
       v-else-if="status === 'ready'"
-      class="flex flex-col gap-8"
+      class="mt-4 flex flex-col gap-8"
     >
       <DateForm :create="create" />
 
@@ -127,6 +127,7 @@ watch(() => dates.value.length, (length, previous) => {
         <!-- Stays in the page, so that screen readers announce every change. -->
         <p
           role="status"
+          class="empty:sr-only"
           :class="{ 'rounded-md border border-field bg-surface p-4': notice }"
         >
           {{ notice ? t(notice) : '' }}

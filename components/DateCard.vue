@@ -95,14 +95,17 @@ async function closeQuestion() {
       {{ t(failure) }}
     </p>
 
-    <!-- mt-auto keeps the buttons at the bottom when cards in a row differ in height. -->
-    <div class="mt-auto flex flex-wrap gap-2">
+    <!--
+      mt-auto keeps the buttons at the bottom when cards in a row differ in height.
+      The grid keeps both side by side; a long text wraps inside its button.
+    -->
+    <div class="mt-auto grid grid-cols-[1fr_auto] gap-2">
       <!-- aria-describedby names the date, because every card has the same button texts. -->
       <button
         type="button"
         :aria-disabled="props.pending"
         :aria-describedby="`${id}-title`"
-        class="min-h-touch grow rounded-md border border-field bg-surface px-4 font-strong aria-disabled:cursor-wait aria-disabled:faded"
+        class="min-h-touch rounded-md border border-field bg-surface px-4 font-strong aria-disabled:cursor-wait aria-disabled:faded"
         @click="toggleStatus"
       >
         {{ done ? t('dates.card.markPlanned') : t('dates.card.markDone') }}

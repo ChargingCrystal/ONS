@@ -139,7 +139,7 @@ async function submit() {
     <!-- Stays in the page, so that screen readers announce the change. -->
     <p
       role="status"
-      class="text-muted"
+      class="text-muted empty:sr-only"
     >
       {{ added ? t('dates.form.added') : '' }}
     </p>

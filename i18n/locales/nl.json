@@ -251,6 +251,47 @@
       }
     }
   },
+  "photos": {
+    "loading": "Jullie foto’s worden geladen …",
+    "retry": "Opnieuw proberen",
+    "list": "Jullie foto’s",
+    "empty": "Nog geen foto’s. Upload jullie eerste!",
+    "more": "Meer laden",
+    "alt": "Foto, geüpload op {date}",
+    "unavailable": "De afbeelding kan nu niet worden geladen.",
+    "reload": "Opnieuw laden",
+    "alreadyDeleted": "Deze foto is al verwijderd.",
+    "upload": {
+      "title": "Foto toevoegen",
+      "hint": "JPEG, PNG of WebP tot 25 MB. Foto’s worden verkleind. De opnameplaats en andere extra gegevens worden daarbij verwijderd.",
+      "choose": "Foto kiezen",
+      "camera": "Foto maken",
+      "step": {
+        "preparing": "Stap {number} van {total}: foto wordt voorbereid …",
+        "reserving": "Stap {number} van {total}: ruimte wordt gereserveerd …",
+        "uploading": "Stap {number} van {total}: foto wordt geüpload …",
+        "confirming": "Stap {number} van {total}: upload wordt afgerond …"
+      },
+      "progress": "Voortgang van de upload",
+      "keepOpen": "Laat dit tabblad open.",
+      "done": "Foto toegevoegd.",
+      "failed": "De foto staat nog niet in de galerij.",
+      "retry": "Upload opnieuw proberen",
+      "discard": "Upload weggooien",
+      "leftover": {
+        "reservation": "Een nieuwe poging gebruikt de al gereserveerde ruimte. Als je de upload weggooit, blijft die ruimte ongeveer twee uur bezet.",
+        "file": "De foto staat misschien al in de opslag. Probeer het opnieuw: als je de upload weggooit, kan die opslagruimte blijvend bezet blijven."
+      }
+    },
+    "delete": {
+      "open": "Verwijderen",
+      "openNamed": "Verwijderen: foto van {date}",
+      "title": "Foto verwijderen?",
+      "text": "De foto van {date} wordt voor jullie allebei verwijderd. Dit kan niet ongedaan worden gemaakt.",
+      "confirm": "Ja, verwijderen",
+      "cancel": "Annuleren"
+    }
+  },
   "errors": {
     "unexpected": "Er is iets misgegaan. Probeer het opnieuw.",
     "network": "De server is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw.",
@@ -305,6 +346,15 @@
       "unavailable": "Je locatie is nu niet beschikbaar. Probeer het opnieuw of vul de coördinaten in.",
       "timeout": "Het zoeken naar je locatie duurde te lang. Probeer het opnieuw of vul de coördinaten in.",
       "unsupported": "Deze browser kan je locatie niet bepalen. Vul de coördinaten in."
+    },
+    "photo": {
+      "type": "Dit formaat wordt niet ondersteund. Kies een JPEG-, PNG- of WebP-afbeelding. Sla HEIC-foto’s eerst op als JPEG.",
+      "tooLarge": "Het bestand is groter dan 25 MB. Kies een kleinere foto.",
+      "unreadable": "Dit bestand kan niet als afbeelding worden gelezen. Kies een andere foto.",
+      "stillTooLarge": "De foto kon niet klein genoeg worden gemaakt. Kies een andere.",
+      "upload": "Uploaden naar de opslag is niet gelukt. Controleer je verbinding.",
+      "mismatch": "Het geüploade bestand is niet ongewijzigd aangekomen. Een nieuwe poging uploadt het opnieuw.",
+      "lost": "De upload is niet aangekomen. Een nieuwe poging uploadt de foto opnieuw."
     }
   },
   "auth": {

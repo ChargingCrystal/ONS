@@ -184,6 +184,17 @@ export function usePhotos() {
     return refreshing
   }
 
+  // After an upload. A request that is already on the way may be too old to contain
+  // the new photo, so another one is sent afterwards.
+  async function showNewPhoto() {
+    if (status.value === 'loading') {
+      await load()
+      return
+    }
+    await refreshing
+    await refresh()
+  }
+
   const urlOf = (name: string) => photos.value.find(photo => photo.name === name)?.url
 
   // The address has probably expired. One new one is fetched; if that does not help
@@ -264,6 +275,7 @@ export function usePhotos() {
     load,
     loadMore,
     refresh,
+    showNewPhoto,
     imageFailed,
     imageLoaded,
     isBroken,

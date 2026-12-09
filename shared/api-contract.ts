@@ -93,8 +93,9 @@ export const locationResponseSchema = z.object({
   midpoint: z.object(coordinates).nullable(),
 })
 export const savedLocationResponseSchema = partnerLocationSchema.extend({ space_id: uuid })
+const utcMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const monthTotalSchema = z.object({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  month: utcMonth,
   total: z.number().int().nonnegative(),
 })
 export const dashboardResponseSchema = z.object({
@@ -104,12 +105,13 @@ export const dashboardResponseSchema = z.object({
   datesByMonth: z.array(monthTotalSchema).length(12),
 })
 
-/** Proposed B7 response for frontend review. */
-export const dashboardWithMeetingTrendResponseSchema = dashboardResponseSchema.extend({
-  nextMeetingTrend: z.array(z.object({
-    date: z.iso.date(),
-    daysRemaining: z.number().int().nonnegative(),
-  })).max(31),
+/** B7 response contract for the dashboard meeting history. */
+export const dashboardWithMeetingHistoryResponseSchema = dashboardResponseSchema.extend({
+  meetingDaysByMonth: z.array(z.object({
+    month: utcMonth,
+    meetingDays: z.number().int().nonnegative(),
+  })).length(12),
+  averageDaysBetweenMeetings: z.number().min(1).nullable(),
 })
 
 export const photosResponseSchema = z.array(z.object({
@@ -148,5 +150,5 @@ export type DatesResponse = z.infer<typeof datesResponseSchema>
 export type LocationResponse = z.infer<typeof locationResponseSchema>
 export type SavedLocationResponse = z.infer<typeof savedLocationResponseSchema>
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>
-export type DashboardWithMeetingTrendResponse = z.infer<typeof dashboardWithMeetingTrendResponseSchema>
+export type DashboardWithMeetingHistoryResponse = z.infer<typeof dashboardWithMeetingHistoryResponseSchema>
 export type PhotosResponse = z.infer<typeof photosResponseSchema>

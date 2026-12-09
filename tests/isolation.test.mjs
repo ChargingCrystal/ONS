@@ -102,13 +102,26 @@ async function pairForRealtime() {
   await login(2)
   await pg.query('select create_space()')
   await login(0)
+  await clearBroadcasts()
 }
 
-async function assertBroadcast(event, recipients) {
+async function clearBroadcasts() {
+  await pg.exec('reset role; delete from realtime.messages; set role authenticated')
+}
+
+async function assertBroadcasts(...signals) {
   await pg.exec('reset role')
-  const { rows } = await pg.query('select topic, event, payload, private from realtime.messages order by topic')
-  assert.deepEqual(rows, recipients.map(index => ({ topic: userTopic(index), event, payload: {}, private: true })))
-  await pg.exec('delete from realtime.messages; set role authenticated')
+  const { rows } = await pg.query('select topic, event, payload, private from realtime.messages order by topic, event')
+  const expected = signals.flatMap(({ event, recipients, payload = {} }) => recipients.map(index => ({
+    topic: userTopic(index), event, payload, private: true,
+  })))
+  expected.sort((a, b) => a.topic.localeCompare(b.topic) || a.event.localeCompare(b.event))
+  assert.deepEqual(rows, expected)
+  await clearBroadcasts()
+}
+
+async function assertBroadcast(event, recipients, payload) {
+  await assertBroadcasts({ event, recipients, payload })
 }
 
 test('Realtime grants only owner access to private Broadcast topics and denies client sends', async () => {
@@ -167,13 +180,62 @@ test('Realtime stops routing space changes to a former partner and rolls back ab
   await pg.query('insert into locations(lat, lon) values (52, 12)')
   await assertBroadcast('locations.changed', [0, 1])
   await pg.query('select leave_space()')
-  await assertBroadcast('locations.changed', [0])
+  await assertBroadcasts(
+    { event: 'locations.changed', recipients: [0] },
+    { event: 'space.changed', recipients: [0, 1], payload: { reason: 'left' } },
+  )
+  await pg.query('select leave_space()')
+  await assertBroadcasts()
 
   await login(0)
   await pg.exec("begin; insert into dates(title, category) values ('Canceled', 'movie'); rollback")
   await assertBroadcast('dates.changed', [])
   await pg.query("insert into dates(title, category) values ('New plan', 'movie')")
   await assertBroadcast('dates.changed', [0])
+})
+
+test('Realtime signals a new membership to both partners and profile changes only to current members', async () => {
+  await migrate()
+  await login(2)
+  await pg.query('select create_space()')
+  await assertBroadcast('space.changed', [2], { reason: 'joined' })
+
+  await login(0)
+  await pg.query('select create_space()')
+  await assertBroadcast('space.changed', [0], { reason: 'joined' })
+  const { invite } = (await pg.query('select invite from spaces')).rows[0]
+  await login(1)
+  await pg.query('select join_space($1)', [invite])
+  await assertBroadcast('space.changed', [0, 1], { reason: 'joined' })
+
+  await pg.query("insert into profiles(display_name) values ('Personal name')")
+  await assertBroadcast('space.changed', [0, 1], { reason: 'profile' })
+  await pg.query("update profiles set display_name = 'Updated name' where user_id = auth.uid()")
+  await assertBroadcast('space.changed', [0, 1], { reason: 'profile' })
+  await pg.query('select leave_space()')
+  await assertBroadcast('space.changed', [0, 1], { reason: 'left' })
+  await pg.query("update profiles set display_name = 'Unpaired name' where user_id = auth.uid()")
+  await assertBroadcasts()
+})
+
+test('Realtime signals a committed space deletion to both members before cascading membership deletion', async () => {
+  await pairForRealtime()
+  const { id } = (await pg.query('select id from spaces')).rows[0]
+  await pg.query("insert into dates(title, category) values ('Date to remove', 'walk')")
+  await pg.query('insert into locations(lat, lon) values (52, 12)')
+  await clearBroadcasts()
+
+  await pg.exec('reset role; begin')
+  await pg.query('delete from spaces where id = $1', [id])
+  await pg.exec('rollback')
+  await assertBroadcasts()
+
+  await pg.exec('reset role')
+  await pg.query('delete from spaces where id = $1', [id])
+  await assertBroadcast('space.changed', [0, 1], { reason: 'deleted' })
+  assert.deepEqual((await pg.query('select id from spaces')).rows, [])
+  await login(2)
+  assert.equal((await pg.query('select id from spaces')).rows.length, 1)
 })
 
 test('a user cannot forge notifications by reusing the Realtime trigger on a temporary table', async () => {

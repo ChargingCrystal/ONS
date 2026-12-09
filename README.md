@@ -54,8 +54,9 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `GET /api/space` | Bearer | — | `200` with `id`, `invite`, and `members` including nullable `display_name`, or `204` when unpaired | `unauthorized`, `internal` |
 | `POST /api/space` | Bearer | — | `200` with the new space `id` | `already_paired`, `unauthorized`, `internal` |
 | `POST /api/space/join` | Bearer | JSON `code`, 32 lowercase hex characters | `200` with the joined space `id`. Joining consumes the invite. | `invite_invalid`, `already_paired`, `validation_failed`, `unauthorized`, `internal` |
-| `POST /api/space/invite` | Bearer | — | `200` with a new `invite` for a sole member. The old code expires immediately. | `no_space`, `already_paired`, `unauthorized`, `internal` |
-| `DELETE /api/space/membership` | Bearer | — | `204` after leaving, or if already unpaired. Removes the caller's location and invalidates the invite. | `unauthorized`, `internal` |
+| `POST /api/space/invite` | Bearer | — | `200` with a new `invite` for a sole member while their space accepts invites. The old code expires immediately. | `no_space`, `already_paired`, `unauthorized`, `internal` |
+| `DELETE /api/space` | Bearer | JSON `spaceId` from the space being deleted | `204` after deletion or when the caller belongs to a different or no space. `202` with `spaceId` and `retryAt` while existing photo uploads can still complete. | `validation_failed`, `unauthorized`, `internal` |
+| `DELETE /api/space/membership` | Bearer | — | `204` after leaving or when already unpaired. Leaving as the last member also removes the space and its gallery. `202` with `spaceId` and `retryAt` if that cleanup needs to wait for existing uploads. | `unauthorized`, `internal` |
 | `GET /api/profile` | Bearer | — | `200` with the caller's `display_name`, or null in that field if unset | `unauthorized`, `internal` |
 | `PUT /api/profile` | Bearer | JSON `display_name`, 1–60 characters after trimming | `200` with the saved `display_name` | `validation_failed`, `unauthorized`, `internal` |
 | `GET /api/dates` | Bearer | Optional `q`, `category` key, `status`, `sort`, `order`, `offset` | `200` with up to 50 date rows containing category keys | `validation_failed`, `unauthorized`, `internal` |
@@ -67,7 +68,7 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
 | `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, and historical `categoriesByMonth` grouped by UTC month and category key. See the [proposed B7 meeting trend](#proposed-b7-meeting-trend) for the next revision. | `unauthorized`, `internal` |
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
-| `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` | `validation_failed`, `quota_exceeded`, `no_space`, `unauthorized`, `internal` |
+| `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` while the space accepts uploads | `validation_failed`, `quota_exceeded`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/confirm` | Bearer | JSON `uploadId` from the reservation | `200` with the confirmed photo row. The uploader can retry using the same ID. | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/photos/:name` | Bearer | UUID `name` from the gallery | `204` when a confirmed photo is removed | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 
@@ -91,14 +92,24 @@ Migration `003` trims surrounding whitespace and maps known legacy aliases case-
 
 After applying migration `004`, clients can display each member's `display_name` in the space response. Use a translated fallback for a null name. `PUT /api/profile` with `{"display_name":"Alex"}` returns `{"display_name":"Alex"}`. Refresh the space after saving a name, rotating the invite, or leaving.
 
-A remaining partner keeps shared dates and photos and can generate another invite. Slot numbers can be either 1 or 2 for a sole member, so determine invite eligibility from the member count. When nobody remains, the shared data stays stored for operator cleanup and the old invite cannot be used. Downloads through already-issued photo URLs can still work until those URLs expire.
+A normal departure removes the caller's membership and saved location and invalidates the invite. The remaining partner keeps the shared dates and photos and can generate another invite. Slot numbers can be either 1 or 2 for a sole member, so determine invite eligibility from the member count.
+
+#### Space deletion
+
+After applying migration `009`, either member can delete their shared space with `DELETE /api/space` and `{"spaceId":"<space UUID>"}`. Ask for explicit confirmation in the UI. The UUID ties a retry to the space the user confirmed. A departure by the last member, or a departure during an already pending deletion, runs the same cleanup through `DELETE /api/space/membership`.
+
+Starting deletion invalidates the invite and stops new photo upload links. Existing signed links can remain usable after the permission change, so the endpoint returns `202` while a reservation still protects an upload. Both deletion and departure callers handle `SpaceDeletionPendingResponse` by retaining the pending state and retrying `DELETE /api/space` with the returned `spaceId` at or after the ISO timestamp `retryAt`. [Supabase signed upload behavior](https://supabase.com/docs/guides/storage/uploads/faq)
+
+For invite and photo upload requests, `no_space` also covers a space that has stopped accepting new links during deletion.
+
+The API removes the gallery files under the space prefix through the Storage API with the member's JWT. It then deletes the database space, which cascades to dates, locations, memberships, photos, and reservations. If either step fails, the member can repeat the request to finish cleanup. On `204`, reload the space and clear cached space data if the membership is gone. The other member receives `space.changed` with reason `deleted` after the database deletion commits.
 
 #### Operator-managed account deletion
 
 1. Verify the deletion request and the account's UUID in **Supabase → Authentication → Users**. If the requester can still sign in, they can leave their space first to remove membership and their saved location.
 2. Check whether the account owns Storage objects. Supabase can reject account deletion until ownership is resolved. Use supported Storage operations to reassign objects that the remaining partner should keep or remove objects approved for deletion. Review the whole project, including the private `gallery` bucket.
 3. Delete the verified Auth user using the Supabase dashboard. Foreign keys remove the user's profile, membership, and saved location. Confirm the remaining partner can still access the space and regenerate an invite. An empty space's old invite cannot be redeemed.
-4. Coordinate cleanup for abandoned spaces separately. Deleting the Auth user ends token refresh, while access tokens already issued may remain valid until expiry. The removed membership blocks shared-space reads through RLS.
+4. Coordinate cleanup for abandoned spaces separately. Deleting an Auth user removes their membership but can leave gallery files and a space without members. Deleting the Auth user ends token refresh, while access tokens already issued may remain valid until expiry. The removed membership blocks shared-space reads through RLS.
 
 The app does not expose an Auth account-deletion endpoint or require a service-role key in Nitro. [Supabase user deletion](https://supabase.com/docs/guides/auth/managing-user-data#deleting-users)
 
@@ -173,7 +184,7 @@ After applying migration `008`, use the signed-in Supabase client to subscribe t
 | `public.locations` | `locations.changed` | `GET /api/location` |
 | `public.members`, `public.profiles`, `public.spaces` | `space.changed` | `GET /api/space` |
 
-The `space.changed` payload is `{ "reason": "joined" }` when a membership is added, including the first membership in a new space. The reason is `left` when a member leaves, `profile` when a member’s profile changes, and `deleted` when the entire space is deleted. A departure signals the departing user and the remaining member. A deletion signals both members using the membership at the time of deletion. The API for deleting a space ships separately.
+The `space.changed` payload is `{ "reason": "joined" }` when a membership is added, including the first membership in a new space. The reason is `left` when a member leaves, `profile` when a member’s profile changes, and `deleted` when the entire space is deleted. A departure signals the departing user and the remaining member. A deletion signals both members using the membership at the time of deletion.
 
 Use `space.changed` to replace `useSpaceAutoRefresh` polling. If `GET /api/space` returns `204`, clear cached space data and show the unpaired state. If the user is on a page that requires a space, return them to the space page.
 

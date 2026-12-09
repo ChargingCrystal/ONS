@@ -48,7 +48,7 @@ beforeAll(async () => {
   router.get('/api/health', (await import('../server/api/health.get')).default)
   router.get('/api/space', (await import('../server/api/space/index.get')).default)
   router.post('/api/space', (await import('../server/api/space/index.post')).default)
-  router.delete('/api/space', async event => (await import('../server/api/space/index.delete')).default(event))
+  router.delete('/api/space', (await import('../server/api/space/index.delete')).default)
   router.post('/api/space/join', (await import('../server/api/space/join.post')).default)
   router.get('/api/dates', (await import('../server/api/dates/index.get')).default)
   router.post('/api/dates', (await import('../server/api/dates/index.post')).default)

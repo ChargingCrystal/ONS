@@ -64,6 +64,8 @@ export const updateProfileRequestSchema = z.strictObject({ display_name: display
 export const profileResponseSchema = z.object({ display_name: displayName.nullable() })
 export const inviteResponseSchema = z.object({ invite })
 export const spaceIdResponseSchema = z.object({ id: uuid })
+export const spaceDeletionRequestSchema = z.strictObject({ spaceId: uuid })
+export const spaceDeletionPendingResponseSchema = spaceDeletionRequestSchema.extend({ retryAt: timestamp })
 export const spaceResponseSchema = spaceIdResponseSchema.extend({
   invite: invite.nullable(),
   members: z.array(z.object({
@@ -136,6 +138,8 @@ export type UpdateProfileRequest = z.input<typeof updateProfileRequestSchema>
 export type ProfileResponse = z.infer<typeof profileResponseSchema>
 export type InviteResponse = z.infer<typeof inviteResponseSchema>
 export type SpaceIdResponse = z.infer<typeof spaceIdResponseSchema>
+export type SpaceDeletionRequest = z.infer<typeof spaceDeletionRequestSchema>
+export type SpaceDeletionPendingResponse = z.infer<typeof spaceDeletionPendingResponseSchema>
 export type SpaceResponse = z.infer<typeof spaceResponseSchema>
 export type NoContentResponse = z.infer<typeof noContentResponseSchema>
 export type DateResponse = z.infer<typeof dateResponseSchema>

@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 
 const supabaseUrl = 'http://127.0.0.1:54321'
 const appUrl = 'http://127.0.0.1:3178'
@@ -54,13 +54,14 @@ function expireReservations(spaceId) {
 
 describe.skipIf(!enabled)('space deletion against local Supabase Storage', () => {
   beforeAll(async () => {
-    publicKey = process.env.PUBLISHABLE_KEY || process.env.ANON_KEY
-    const adminKey = process.env.SECRET_KEY || process.env.SERVICE_ROLE_KEY
+    const { PUBLISHABLE_KEY, ANON_KEY, SECRET_KEY, SERVICE_ROLE_KEY, DB_URL, JWT_SECRET, ...appEnv } = process.env
+    publicKey = PUBLISHABLE_KEY || ANON_KEY
+    const adminKey = SECRET_KEY || SERVICE_ROLE_KEY
     if (!publicKey || !adminKey) throw new Error('Provide disposable local Supabase credentials from supabase status')
     adminBucket = createClient(supabaseUrl, adminKey, { auth }).storage.from('gallery')
     server = spawn(process.execPath, ['.output/server/index.mjs'], {
       env: {
-        ...process.env,
+        ...appEnv,
         NITRO_HOST: '127.0.0.1',
         NITRO_PORT: '3178',
         NUXT_PUBLIC_SUPABASE_URL: supabaseUrl,
@@ -68,14 +69,10 @@ describe.skipIf(!enabled)('space deletion against local Supabase Storage', () =>
       },
       stdio: 'ignore',
     })
-    await expect.poll(async () => {
-      try {
-        const response = await fetch(`${appUrl}/api/health`, { signal: AbortSignal.timeout(1000) })
-        return response.status
-      } catch {
-        return 0
-      }
-    }, { timeout: 15_000 }).toBe(200)
+    await vi.waitFor(async () => {
+      const response = await fetch(`${appUrl}/api/health`, { signal: AbortSignal.timeout(1000) })
+      expect(response.status).toBe(200)
+    }, { timeout: 15_000, interval: 200 })
   }, 20_000)
 
   afterAll(() => {
@@ -121,6 +118,8 @@ describe.skipIf(!enabled)('space deletion against local Supabase Storage', () =>
 
     expireReservations(spaceId)
     expect((await call(partner, 'GET', '/space', 200)).deletion).toEqual({ retryAt: null })
+    const premature = await partner.client.rpc('delete_space', { target_space_id: spaceId })
+    expect(premature.error?.code).toBe('PT412')
     await call(partner, 'DELETE', '/space', 204, { spaceId })
     for (const actor of [owner, partner]) await call(actor, 'GET', '/space', 204)
     expect(checked(await adminBucket.listV2()).objects).toEqual([])

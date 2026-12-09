@@ -145,19 +145,25 @@ Apply migration `005` before serving this API version. Existing gallery objects 
 
 ### Live updates
 
-After applying migration `008`, use the signed-in Supabase client to subscribe to the private Broadcast topic `ons:user:<user-id>`. Use the Auth user ID from the current session. The app sends `{}` as the payload. Supabase may add a generated message `id`, which the app can ignore. Refresh the affected views through `useApi()` when the event arrives.
+After applying migration `008`, use the signed-in Supabase client to subscribe to the private Broadcast topic `ons:user:<user-id>`. Use the Auth user ID from the current session. Date, photo, and location signals carry `{}`. Space signals carry a `reason`. Supabase may add a generated message `id`, which the app can ignore. Refresh the affected views through `useApi()` when the event arrives.
 
 | Source table | Broadcast event | Requests to refresh |
 | --- | --- | --- |
 | `public.dates` | `dates.changed` | `GET /api/dates` and `GET /api/dashboard` |
 | `public.photos` | `photos.changed` | `GET /api/photos` |
 | `public.locations` | `locations.changed` | `GET /api/location` |
+| `public.members`, `public.profiles`, `public.spaces` | `space.changed` | `GET /api/space` |
+
+The `space.changed` payload is `{ "reason": "joined" }` when a membership is added, including the first membership in a new space. The reason is `left` when a member leaves, `profile` when a member’s profile changes, and `deleted` when the entire space is deleted. A departure signals the departing user and the remaining member. A deletion signals both members using the membership at the time of deletion. The API for deleting a space ships separately.
+
+Use `space.changed` to replace `useSpaceAutoRefresh` polling. If `GET /api/space` returns `204`, clear cached space data and show the unpaired state. If the user is on a page that requires a space, return them to the space page.
 
 ```ts
 const channel = supabase.channel(`ons:user:${session.user.id}`, { config: { private: true } })
   .on('broadcast', { event: 'dates.changed' }, () => refreshDatesAndDashboard())
   .on('broadcast', { event: 'photos.changed' }, () => refreshPhotos())
   .on('broadcast', { event: 'locations.changed' }, () => refreshLocation())
+  .on('broadcast', { event: 'space.changed' }, () => refreshSpace())
   .subscribe()
 
 // When the session ends or the subscription owner unmounts:
@@ -165,6 +171,8 @@ await supabase.removeChannel(channel)
 ```
 
 Fetch current data on initial load and after reconnecting. Refresh or clear the local space views after the user joins or leaves. Refresh signals represent committed changes and may be missed while disconnected. Uploading a file to Storage emits a photo refresh only when its metadata is confirmed in Postgres.
+
+For the rollout of `008`, run the hosted migration dry run after final review and verify it lists only `008_private_realtime.sql`. Apply it from the same reviewed revision before merging.
 
 To run the live isolation test, apply all migrations to a disposable local Supabase stack on `127.0.0.1:54321`. Set `ONS_REALTIME_TEST_KEY` to its publishable or anon key from `supabase status`, then run `npm test -- --project backend tests/realtime.live.test.mjs`. The test creates three local Auth users. [Supabase Realtime Broadcast](https://supabase.com/docs/guides/realtime/broadcast)
 

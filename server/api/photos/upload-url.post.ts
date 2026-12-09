@@ -18,7 +18,14 @@ export default defineApiHandler(async event => {
     upload_mime: parsed.data.mime,
     upload_size: parsed.data.size,
   }), 'photo')
-  const { signedUrl, token } = result(await db.storage.from('gallery')
-    .createSignedUploadUrl(reservation.path, { upsert: false }))
+  const signing = await db.storage.from('gallery').createSignedUploadUrl(reservation.path, { upsert: false })
+  if (signing.error) {
+    // Deletion can start after reservation but before Storage checks the signing policy.
+    const space = result(await db.rpc('space_details'))
+    if (space?.deletion && reservation.path.startsWith(`${space.id}/`)) {
+      throw toApiError('space_deleting')
+    }
+  }
+  const { signedUrl, token } = result(signing)
   return { ...reservation, signedUrl, token }
 })

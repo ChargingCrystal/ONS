@@ -42,6 +42,9 @@ export function result<T>(response: SupabaseResult<T>, operation?: 'createSpace'
   if (operation === 'mutateDate' && code === 'PGRST116') {
     throw toApiError('not_found')
   }
+  if ((operation === 'regenerateInvite' || operation === 'photo') && code === 'PT423') {
+    throw toApiError('space_deleting')
+  }
   if (operation === 'regenerateInvite' && code === 'PT403') {
     throw toApiError('no_space')
   }

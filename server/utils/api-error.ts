@@ -5,6 +5,7 @@ const errorDetails = {
   invite_invalid: { statusCode: 400, statusMessage: 'Invalid or used invitation' },
   already_paired: { statusCode: 409, statusMessage: 'Already paired' },
   no_space: { statusCode: 403, statusMessage: 'Join or create a space first' },
+  space_deleting: { statusCode: 409, statusMessage: 'Space deletion is pending' },
   not_found: { statusCode: 404, statusMessage: 'Not found' },
   quota_exceeded: { statusCode: 409, statusMessage: 'Photo quota exceeded' },
   validation_failed: { statusCode: 400, statusMessage: 'Validation failed' },

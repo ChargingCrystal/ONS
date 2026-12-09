@@ -68,6 +68,7 @@ export const spaceDeletionRequestSchema = z.strictObject({ spaceId: uuid })
 export const spaceDeletionPendingResponseSchema = spaceDeletionRequestSchema.extend({ retryAt: timestamp })
 export const spaceResponseSchema = spaceIdResponseSchema.extend({
   invite: invite.nullable(),
+  deletion: z.object({ retryAt: timestamp.nullable() }).nullish(),
   members: z.array(z.object({
     user_id: uuid,
     slot: z.union([z.literal(1), z.literal(2)]),

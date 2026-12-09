@@ -46,6 +46,25 @@ beforeEach(async () => {
     grant usage on schema storage to authenticated;
     grant select on storage.buckets to authenticated;
     grant select, insert, delete on storage.objects to authenticated;
+
+    create schema realtime;
+    create table realtime.messages (
+      topic text not null,
+      extension text not null,
+      event text,
+      payload jsonb,
+      private boolean not null default true
+    );
+    alter table realtime.messages enable row level security;
+    grant usage on schema realtime to anon, authenticated;
+    grant select, insert on realtime.messages to anon, authenticated;
+    create function realtime.topic() returns text language sql stable as
+      $$select nullif(current_setting('realtime.topic', true), '')$$;
+    create function realtime.send(payload jsonb, event text, topic text, private boolean)
+    returns void language sql as $$
+      insert into realtime.messages(payload, event, topic, private, extension)
+      values (payload, event, topic, private, 'broadcast')
+    $$;
   `)
   users = (await pg.query('select id from auth.users order by id')).rows
 }, 15_000)
@@ -69,6 +88,166 @@ afterEach(async () => {
 })
 
 const login = i => pg.query("select set_config('request.jwt.claim.sub',$1,false)", [users[i].id])
+
+const userTopic = index => 'ons:user:' + users[index].id
+const setTopic = topic => pg.query("select set_config('realtime.topic',$1,false)", [topic])
+
+async function pairForRealtime() {
+  await migrate()
+  await login(0)
+  await pg.query('select create_space()')
+  const { invite } = (await pg.query('select invite from spaces')).rows[0]
+  await login(1)
+  await pg.query('select join_space($1)', [invite])
+  await login(2)
+  await pg.query('select create_space()')
+  await login(0)
+  await clearBroadcasts()
+}
+
+async function clearBroadcasts() {
+  await pg.exec('reset role; delete from realtime.messages; set role authenticated')
+}
+
+async function assertBroadcasts(...signals) {
+  await pg.exec('reset role')
+  const { rows } = await pg.query('select topic, event, payload, private from realtime.messages order by topic, event')
+  const expected = signals.flatMap(({ event, recipients, payload = {} }) => recipients.map(index => ({
+    topic: userTopic(index), event, payload, private: true,
+  })))
+  expected.sort((a, b) => a.topic.localeCompare(b.topic) || a.event.localeCompare(b.event))
+  assert.deepEqual(rows, expected)
+  await clearBroadcasts()
+}
+
+async function assertBroadcast(event, recipients, payload) {
+  await assertBroadcasts({ event, recipients, payload })
+}
+
+test('Realtime grants only owner access to private Broadcast topics and denies client sends', async () => {
+  await migrate()
+  await pg.exec('reset role')
+  await pg.query("insert into realtime.messages(topic, extension) values ($1, 'broadcast'), ($1, 'presence')", [userTopic(0)])
+  await pg.exec('set role authenticated')
+  await login(0)
+  await setTopic(userTopic(0))
+  assert.deepEqual((await pg.query('select extension from realtime.messages')).rows, [{ extension: 'broadcast' }])
+  await assert.rejects(pg.query("insert into realtime.messages(topic, extension) values ($1, 'broadcast')", [userTopic(0)]), { code: '42501' })
+  await setTopic(userTopic(1))
+  assert.deepEqual((await pg.query('select extension from realtime.messages')).rows, [])
+  await login(2)
+  await setTopic(userTopic(0))
+  assert.deepEqual((await pg.query('select extension from realtime.messages')).rows, [])
+  await pg.exec('set role anon')
+  assert.deepEqual((await pg.query('select extension from realtime.messages')).rows, [])
+})
+
+test('Realtime emits empty private refresh signals for date, location and photo changes to both partners only', async () => {
+  await pairForRealtime()
+  for (const sql of [
+    "insert into dates(title, category) values ('Private title', 'movie')",
+    "update dates set status = 'done'",
+    'delete from dates',
+  ]) {
+    await pg.query(sql)
+    await assertBroadcast('dates.changed', [0, 1])
+  }
+  for (const sql of [
+    'insert into locations(lat, lon) values (52, 12)',
+    'update locations set lat = 53',
+    'select delete_my_location()',
+  ]) {
+    await pg.query(sql)
+    await assertBroadcast('locations.changed', [0, 1])
+  }
+
+  const { uploadId, path } = (await pg.query("select reserve_photo_upload('image/png', 10) as data")).rows[0].data
+  await pg.query("insert into storage.objects(bucket_id, name, metadata) values ('gallery', $1, $2)", [path, { size: 10, mimetype: 'image/png' }])
+  await assertBroadcast('photos.changed', [])
+  await pg.query('select confirm_photo($1)', [uploadId])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.exec('reset role')
+  await pg.query('update photos set uploaded_by = null where id = $1', [uploadId])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.query("delete from storage.objects where bucket_id = 'gallery' and name = $1", [path])
+  await pg.query('select forget_photo($1)', [uploadId])
+  await assertBroadcast('photos.changed', [0, 1])
+})
+
+test('Realtime stops routing space changes to a former partner and rolls back aborted notifications', async () => {
+  await pairForRealtime()
+  await login(1)
+  await pg.query('insert into locations(lat, lon) values (52, 12)')
+  await assertBroadcast('locations.changed', [0, 1])
+  await pg.query('select leave_space()')
+  await assertBroadcasts(
+    { event: 'locations.changed', recipients: [0] },
+    { event: 'space.changed', recipients: [0, 1], payload: { reason: 'left' } },
+  )
+  await pg.query('select leave_space()')
+  await assertBroadcasts()
+
+  await login(0)
+  await pg.exec("begin; insert into dates(title, category) values ('Canceled', 'movie'); rollback")
+  await assertBroadcast('dates.changed', [])
+  await pg.query("insert into dates(title, category) values ('New plan', 'movie')")
+  await assertBroadcast('dates.changed', [0])
+})
+
+test('Realtime signals a new membership to both partners and profile changes only to current members', async () => {
+  await migrate()
+  await login(2)
+  await pg.query('select create_space()')
+  await assertBroadcast('space.changed', [2], { reason: 'joined' })
+
+  await login(0)
+  await pg.query('select create_space()')
+  await assertBroadcast('space.changed', [0], { reason: 'joined' })
+  const { invite } = (await pg.query('select invite from spaces')).rows[0]
+  await login(1)
+  await pg.query('select join_space($1)', [invite])
+  await assertBroadcast('space.changed', [0, 1], { reason: 'joined' })
+
+  await pg.query("insert into profiles(display_name) values ('Personal name')")
+  await assertBroadcast('space.changed', [0, 1], { reason: 'profile' })
+  await pg.query("update profiles set display_name = 'Updated name' where user_id = auth.uid()")
+  await assertBroadcast('space.changed', [0, 1], { reason: 'profile' })
+  await pg.query('select leave_space()')
+  await assertBroadcast('space.changed', [0, 1], { reason: 'left' })
+  await pg.query("update profiles set display_name = 'Unpaired name' where user_id = auth.uid()")
+  await assertBroadcasts()
+})
+
+test('Realtime signals a committed space deletion to both members before cascading membership deletion', async () => {
+  await pairForRealtime()
+  const { id } = (await pg.query('select id from spaces')).rows[0]
+  await pg.query("insert into dates(title, category) values ('Date to remove', 'walk')")
+  await pg.query('insert into locations(lat, lon) values (52, 12)')
+  await clearBroadcasts()
+
+  await pg.exec('reset role; begin')
+  await pg.query('delete from spaces where id = $1', [id])
+  await pg.exec('rollback')
+  await assertBroadcasts()
+
+  await pg.exec('reset role')
+  await pg.query('delete from spaces where id = $1', [id])
+  await assertBroadcast('space.changed', [0, 1], { reason: 'deleted' })
+  assert.deepEqual((await pg.query('select id from spaces')).rows, [])
+  await login(2)
+  assert.equal((await pg.query('select id from spaces')).rows.length, 1)
+})
+
+test('a user cannot forge notifications by reusing the Realtime trigger on a temporary table', async () => {
+  await pairForRealtime()
+  await pg.exec(`
+    create temp table spoof(space_id uuid);
+    create trigger forge_broadcast after insert on spoof
+      for each row execute function public.broadcast_space_change();
+  `)
+  await assert.rejects(pg.query('insert into spoof values (public.my_space())'), { code: '42501' })
+  await assertBroadcast('spoof.changed', [])
+})
 
 const mebibyte = 1024 * 1024
 

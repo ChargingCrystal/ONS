@@ -341,18 +341,27 @@ test('starting deletion stops new reservations and signing while a previously is
   const pending = await reservePhoto(100)
   assert.equal((await pg.query('select may_upload_gallery_object($1) as allowed', [pending.path])).rows[0].allowed, true)
   await deletePhotoObject(photo.path)
+  for (let index = 0; index < 9; index++) {
+    await reservePhoto(1)
+  }
 
   const { plan } = (await pg.query('select prepare_space_deletion($1) as plan', [id])).rows[0]
   assert.equal(plan.spaceId, id)
   assert.ok(Date.parse(plan.retryAt) > Date.now())
   assert.equal((await pg.query('select may_upload_gallery_object($1) as allowed', [pending.path])).rows[0].allowed, false)
-  await assert.rejects(reservePhoto(1), { code: 'PT403' })
-  await assert.rejects(pg.query('select regenerate_invite()'), { code: 'PT403' })
+  await assert.rejects(reservePhoto(1), { code: 'PT423' })
+  await assert.rejects(pg.query('select regenerate_invite()'), { code: 'PT423' })
   await login(2)
   await assert.rejects(pg.query('select join_space($1)', [invite]), { code: '22023' })
 
   await login(0)
-  await expireUploadReservation(pending.uploadId)
+  await pg.exec('reset role')
+  await pg.query(`
+    update photo_upload_reservations
+    set sign_before = now() - interval '1 minute', hold_until = now() - interval '1 second'
+    where space_id = $1 and id <> $2
+  `, [id, photo.uploadId])
+  await pg.exec('set role authenticated')
   await assert.rejects(pg.query('select delete_space($1)', [id]), { code: 'PT409' })
   assert.equal((await pg.query('select my_space() as id')).rows[0].id, id)
   await expireUploadReservation(photo.uploadId)
@@ -360,6 +369,28 @@ test('starting deletion stops new reservations and signing while a previously is
   assert.deepEqual(retry, { spaceId: id, retryAt: null })
   await pg.query('select delete_space($1)', [id])
   assert.equal((await pg.query('select my_space() as id')).rows[0].id, null)
+})
+
+test('both members see the pending cleanup and the same retry time after reloading the space', async () => {
+  await pairForRealtime()
+  const { data: active } = (await pg.query('select space_details() as data')).rows[0]
+  assert.equal(active.deletion, null)
+  const confirmed = await uploadAndConfirmPhoto(100)
+  const { plan } = (await pg.query('select prepare_space_deletion($1) as plan', [active.id])).rows[0]
+  assert.ok(plan.retryAt)
+
+  for (const index of [0, 1]) {
+    await login(index)
+    const { data } = (await pg.query('select space_details() as data')).rows[0]
+    assert.deepEqual(data.deletion, { retryAt: plan.retryAt })
+    assert.equal(data.members.length, 2)
+  }
+  await login(2)
+  assert.equal((await pg.query('select space_details() as data')).rows[0].data.deletion, null)
+
+  await login(0)
+  await expireUploadReservation(confirmed.uploadId)
+  assert.deepEqual((await pg.query('select space_details() as data')).rows[0].data.deletion, { retryAt: null })
 })
 
 test('leaving as the final member deletes a space with an empty gallery', async () => {

@@ -352,6 +352,28 @@ test('returns partner display names on the space response', async () => {
   expect(contract.spaceResponseSchema.parse(await response.json()).members[0].display_name).toBe('Alex')
 })
 
+test.each(['2026-12-09T15:00:00+00:00', null])('keeps pending deletion visible on GET /space with retry time %s', async retryAt => {
+  upstream.mockResolvedValueOnce(Response.json({ ...space, invite: null, deletion: { retryAt } }))
+  const response = await request('GET', '/space')
+  expect(response.status).toBe(200)
+  expect(contract.spaceResponseSchema.parse(await response.json()).deletion).toEqual({ retryAt })
+})
+
+test.each([
+  { path: '/space/invite', body: undefined },
+  { path: '/photos/upload-url', body: JSON.stringify({ mime: 'image/png', size: 10 }) },
+])('returns space_deleting for POST $path in a pending space', async ({ path, body }) => {
+  postgresError('PT423', 423)
+  await expectError(await request('POST', path, body), 409, 'space_deleting')
+})
+
+test('returns space_deleting when the space is fenced after reserving but before signing an upload', async () => {
+  upstream.mockResolvedValueOnce(Response.json({ uploadId: id, path: photo.path }))
+  upstream.mockResolvedValueOnce(Response.json({ message: secret }, { status: 403 }))
+  upstream.mockResolvedValueOnce(Response.json({ ...space, deletion: { retryAt: now } }))
+  await expectError(await request('POST', '/photos/upload-url', '{"mime":"image/png","size":10}'), 409, 'space_deleting')
+})
+
 test('regenerates invites and returns the new code', async () => {
   upstream.mockResolvedValueOnce(Response.json(invite))
   const response = await request('POST', '/space/invite')

@@ -1,6 +1,4 @@
 import { defineApiHandler } from '../../utils/api-error'
+import { removeSpace } from '../../utils/space-deletion'
 
-export default defineApiHandler(async event => {
-  result(await client(event).rpc('leave_space'))
-  return sendNoContent(event)
-})
+export default defineApiHandler(event => removeSpace(event, null, true))

@@ -1,0 +1,45 @@
+name: Live space storage
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/space-storage-live.yml'
+      - 'server/api/space/**'
+      - 'server/api/photos/upload-url.post.ts'
+      - 'server/utils/backend.ts'
+      - 'server/utils/space-deletion.ts'
+      - 'shared/api-*.ts'
+      - 'supabase/**'
+      - 'tests/space-storage.live.test.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  local-storage:
+    name: Verify space deletion against Supabase Storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start disposable Supabase
+        run: |
+          set -euo pipefail
+          umask 077
+          if ! npx --yes supabase@3.5.0 start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit > "$RUNNER_TEMP/ons-supabase-start.log" 2>&1; then
+            sed -n -E '/Applying migration|ERROR:|failed to|Error response from daemon/p' "$RUNNER_TEMP/ons-supabase-start.log"
+            exit 1
+          fi
+          npx --yes supabase@3.5.0 status -o env > "$RUNNER_TEMP/ons-supabase.env"
+      - run: npm run build
+      - name: Exercise the deployed route shape and real Storage on loopback
+        env:
+          ONS_SPACE_STORAGE_TEST: '1'
+        run: node --env-file="$RUNNER_TEMP/ons-supabase.env" node_modules/vitest/vitest.mjs run --project backend tests/space-storage.live.test.mjs

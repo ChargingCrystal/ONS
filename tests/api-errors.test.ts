@@ -48,6 +48,7 @@ beforeAll(async () => {
   router.get('/api/health', (await import('../server/api/health.get')).default)
   router.get('/api/space', (await import('../server/api/space/index.get')).default)
   router.post('/api/space', (await import('../server/api/space/index.post')).default)
+  router.delete('/api/space', (await import('../server/api/space/index.delete')).default)
   router.post('/api/space/join', (await import('../server/api/space/join.post')).default)
   router.get('/api/dates', (await import('../server/api/dates/index.get')).default)
   router.post('/api/dates', (await import('../server/api/dates/index.post')).default)
@@ -351,6 +352,28 @@ test('returns partner display names on the space response', async () => {
   expect(contract.spaceResponseSchema.parse(await response.json()).members[0].display_name).toBe('Alex')
 })
 
+test.each(['2026-12-09T15:00:00+00:00', null])('keeps pending deletion visible on GET /space with retry time %s', async retryAt => {
+  upstream.mockResolvedValueOnce(Response.json({ ...space, invite: null, deletion: { retryAt } }))
+  const response = await request('GET', '/space')
+  expect(response.status).toBe(200)
+  expect(contract.spaceResponseSchema.parse(await response.json()).deletion).toEqual({ retryAt })
+})
+
+test.each([
+  { path: '/space/invite', body: undefined },
+  { path: '/photos/upload-url', body: JSON.stringify({ mime: 'image/png', size: 10 }) },
+])('returns space_deleting for POST $path in a pending space', async ({ path, body }) => {
+  postgresError('PT423', 423)
+  await expectError(await request('POST', path, body), 409, 'space_deleting')
+})
+
+test('returns space_deleting when the space is fenced after reserving but before signing an upload', async () => {
+  upstream.mockResolvedValueOnce(Response.json({ uploadId: id, path: photo.path }))
+  upstream.mockResolvedValueOnce(Response.json({ message: secret }, { status: 403 }))
+  upstream.mockResolvedValueOnce(Response.json({ ...space, deletion: { retryAt: now } }))
+  await expectError(await request('POST', '/photos/upload-url', '{"mime":"image/png","size":10}'), 409, 'space_deleting')
+})
+
 test('regenerates invites and returns the new code', async () => {
   upstream.mockResolvedValueOnce(Response.json(invite))
   const response = await request('POST', '/space/invite')
@@ -371,6 +394,103 @@ test.each(['/space/membership', '/location'])('returns an empty 204 for DELETE %
   const response = await request('DELETE', path)
   expect(response.status).toBe(204)
   contract.noContentResponseSchema.parse(await response.text())
+})
+
+const deletionPlan = { spaceId: id, retryAt: null }
+const deletionRequest = JSON.stringify({ spaceId: id })
+const nestedPhotoPath = `${id}/legacy/photo.png`
+
+function galleryPage(paths: string[], nextCursor?: string) {
+  return Response.json({
+    objects: paths.map(key => ({ key })),
+    folders: [],
+    hasNext: Boolean(nextCursor),
+    nextCursor,
+  })
+}
+
+function upstreamPaths() {
+  return upstream.mock.calls.map(([url]) => new URL(String(url)).pathname)
+}
+
+test('rejects invalid IDs before requesting space deletion', async () => {
+  await expectError(await request('DELETE', '/space', '{"spaceId":"invalid"}'), 400, 'validation_failed')
+  expect(upstream).not.toHaveBeenCalled()
+})
+
+test('returns 204 without touching storage if the requested space is no longer the active space', async () => {
+  upstream.mockResolvedValueOnce(Response.json(null))
+  expect((await request('DELETE', '/space', deletionRequest)).status).toBe(204)
+  expect(upstreamPaths()).toEqual(['/rest/v1/rpc/prepare_space_deletion'])
+})
+
+test.each([
+  { path: '/space', body: deletionRequest, leaveOnly: false },
+  { path: '/space/membership', body: undefined, leaveOnly: true },
+])('DELETE $path reports when gallery cleanup can be retried', async ({ path, body, leaveOnly }) => {
+  const retryAt = '2026-12-09T15:00:00+00:00'
+  upstream.mockResolvedValueOnce(Response.json({ spaceId: id, retryAt }))
+  const response = await request('DELETE', path, body)
+  expect(response.status).toBe(202)
+  expect(await response.json()).toEqual({ spaceId: id, retryAt })
+  expect(upstreamPaths()).toEqual(['/rest/v1/rpc/prepare_space_deletion'])
+  expect(JSON.parse(String(upstream.mock.calls[0][1].body))).toEqual({
+    target_space_id: leaveOnly ? null : id,
+    leave_only: leaveOnly,
+  })
+})
+
+test('last membership deletion removes each gallery page with the user JWT before deleting the space', async () => {
+  for (const response of [
+    Response.json(deletionPlan), Response.json(id), galleryPage([photo.path], 'next-page'),
+    Response.json([]), galleryPage([nestedPhotoPath]), Response.json([]), Response.json(null),
+  ]) {
+    upstream.mockResolvedValueOnce(response)
+  }
+  expect((await request('DELETE', '/space/membership')).status).toBe(204)
+  expect(upstreamPaths()).toEqual([
+    '/rest/v1/rpc/prepare_space_deletion', '/rest/v1/rpc/my_space',
+    '/storage/v1/object/list-v2/gallery', '/storage/v1/object/gallery',
+    '/storage/v1/object/list-v2/gallery', '/storage/v1/object/gallery',
+    '/rest/v1/rpc/delete_space',
+  ])
+  for (const index of [2, 3, 4, 5]) {
+    expect(new Headers(upstream.mock.calls[index][1].headers).get('authorization')).toBe('Bearer test-token')
+  }
+  expect(JSON.parse(String(upstream.mock.calls[2][1].body)).prefix).toBe(`${id}/`)
+  expect(JSON.parse(String(upstream.mock.calls[3][1].body)).prefixes).toEqual([photo.path])
+  expect(JSON.parse(String(upstream.mock.calls[4][1].body)).cursor).toBe('next-page')
+  expect(JSON.parse(String(upstream.mock.calls[5][1].body)).prefixes).toEqual([nestedPhotoPath])
+  expect(JSON.parse(String(upstream.mock.calls[6][1].body))).toEqual({ target_space_id: id })
+})
+
+test('retries space deletion after a partial gallery failure and then a database failure', async () => {
+  for (const response of [
+    Response.json(deletionPlan), Response.json(id), galleryPage([photo.path], 'next-page'),
+    Response.json([]), galleryPage([nestedPhotoPath]), Response.json({ message: secret }, { status: 500 }),
+  ]) {
+    upstream.mockResolvedValueOnce(response)
+  }
+  await expectError(await request('DELETE', '/space', deletionRequest), 500, 'internal')
+  expect(upstreamPaths()).not.toContain('/rest/v1/rpc/delete_space')
+
+  upstream.mockClear()
+  for (const response of [
+    Response.json(deletionPlan), Response.json(id), galleryPage([nestedPhotoPath]), Response.json([]),
+    Response.json({ code: 'XX000', message: secret }, { status: 500 }),
+  ]) {
+    upstream.mockResolvedValueOnce(response)
+  }
+  await expectError(await request('DELETE', '/space', deletionRequest), 500, 'internal')
+  expect(upstreamPaths().at(-1)).toBe('/rest/v1/rpc/delete_space')
+
+  upstream.mockClear()
+  for (const response of [Response.json(deletionPlan), Response.json(id), galleryPage([]), Response.json(null)]) {
+    upstream.mockResolvedValueOnce(response)
+  }
+  expect((await request('DELETE', '/space', deletionRequest)).status).toBe(204)
+  expect(upstreamPaths().at(-1)).toBe('/rest/v1/rpc/delete_space')
+  expect(upstreamPaths()).not.toContain('/storage/v1/object/gallery')
 })
 
 test.each([

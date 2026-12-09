@@ -42,6 +42,9 @@ export function result<T>(response: SupabaseResult<T>, operation?: 'createSpace'
   if (operation === 'mutateDate' && code === 'PGRST116') {
     throw toApiError('not_found')
   }
+  if ((operation === 'regenerateInvite' || operation === 'photo') && code === 'PT423') {
+    throw toApiError('space_deleting')
+  }
   if (operation === 'regenerateInvite' && code === 'PT403') {
     throw toApiError('no_space')
   }
@@ -59,9 +62,12 @@ export function result<T>(response: SupabaseResult<T>, operation?: 'createSpace'
   throw toApiError('internal', response.status === 503 || status === 503 || statusCode === '503' ? 503 : 500)
 }
 
-export async function room(db: ReturnType<typeof client>) {
+export function room(db: ReturnType<typeof client>): Promise<string>
+export function room(db: ReturnType<typeof client>, access: 'optional'): Promise<string | null>
+export async function room(db: ReturnType<typeof client>, access?: 'optional') {
   const id = result(await db.rpc('my_space'))
   if (!id) {
+    if (access === 'optional') return null
     throw toApiError('no_space')
   }
   return String(id)

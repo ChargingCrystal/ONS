@@ -4,6 +4,7 @@ export const apiErrorCodeSchema = z.enum([
   'invite_invalid',
   'already_paired',
   'no_space',
+  'space_deleting',
   'not_found',
   'quota_exceeded',
   'validation_failed',

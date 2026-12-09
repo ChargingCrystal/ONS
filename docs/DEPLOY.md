@@ -10,9 +10,11 @@ Start with a reviewed commit on `main`, a GitHub account with access to the repo
 2. Choose a region. For the team in Germany and the Netherlands, use the specific **Central EU (Frankfurt)** region if available. Record the actual region so the Vercel function can run nearby. Select **Create new project** and wait for it to finish. [Supabase regions](https://supabase.com/docs/guides/platform/regions)
 3. Open **Connect** for the project URL and project ref. Copy the **Publishable key** from **Project Settings → API Keys**. The ref is also in the dashboard project URL, and for standard Supabase URLs the API hostname is `<project-ref>.supabase.co`. Record the name, ref, URL, and region. [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys)
 
-## 2. Apply migrations from main
+## 2. Apply migrations
 
 The backend owner runs these commands from a clean, up-to-date `main` checkout. Set `PROJECT_REF` to the ref copied from the intended dashboard project. Confirm that the terminal names the same target before applying anything. The database password belongs in the CLI prompt when requested.
+
+For the rollout of `007`, use the final reviewed PR revision so the database function is deployed before the endpoint reaches `main`. Follow the [database health rollout](../README.md#database-health-and-keep-alive) for that revision.
 
 ```bash
 git switch main
@@ -48,7 +50,7 @@ All checked-in versions should now appear in the remote column. In Supabase, che
    | Output Directory | Leave the Nuxt default |
    | Production Branch | `main`, selected from the repository's default branch |
 
-3. For a functional first Production deployment, add the two variables below with **Production** selected if the import screen exposes environment selection. If it applies variables to all environments, complete the process-only bootstrap without variables, then use **Project → Settings → Environment Variables** to add both for **Production** and redeploy the Production deployment. A process-only deployment can serve `/api/health`, while authenticated routes need the variables.
+3. Add both variables below with **Production** selected. If the import screen applies variables to all environments, use **Project → Settings → Environment Variables** to scope them to **Production** and redeploy. The database health check and the authenticated routes both require these variables.
 
    | Variable | Value |
    | --- | --- |
@@ -63,17 +65,17 @@ All checked-in versions should now appear in the remote column. In Supabase, che
 
 1. Use an existing non-production branch with the desired revision, or create a `deploy-preview` branch from the reviewed `main` commit in GitHub using the branch picker and **Create branch**. This branch is for Vercel builds. Hosted migrations are still applied from `main`.
 2. In Vercel, open **Project → Deployments**. If branch integration already built it, select that deployment. Otherwise select **Create Deployment**, enter the branch ref, and select **Create Deployment**. Confirm the deployment says **Preview**, references the intended branch and commit, and reaches **Ready**. [Deployments from Git refs](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference)
-3. Open **Visit** on that deployment and append `/api/health` to its HTTPS URL. Expect HTTP `200` with `{"status":"ok"}`. Use the commit-specific deployment URL to record a reproducible result. If Vercel Authentication protects the Preview, open it in a browser logged into an authorized Vercel account and check the status in the Network panel. For an accessible Preview, the equivalent command is:
+3. Configure both Supabase variables for **Preview** using an isolated Supabase project with test data and the reviewed migrations. Redeploy, open **Visit**, and append `/api/health` to the HTTPS URL. Expect HTTP `200` with `{"status":"ok"}`. Use the commit-specific deployment URL to record a reproducible result. If Vercel Authentication protects the Preview, open it in a browser logged into an authorized Vercel account and check the status in the Network panel. For an accessible Preview, the equivalent command is:
 
    ```bash
    curl -i --fail-with-body 'https://<preview-deployment-host>/api/health'
    ```
 
-4. A health-only Preview can leave its Supabase variables unset. To exercise data routes on a Preview, create an isolated Supabase project with test data, apply the same reviewed migrations from `main`, and set both variables in Vercel for **Preview** and the intended branch. Redeploy and perform the check below on that Preview. Keep Production credentials scoped to Production. [Vercel environment scopes](https://vercel.com/docs/deployments/environments) · [Deployment protection](https://vercel.com/docs/deployment-protection)
+4. Perform the authenticated check below on that Preview. Keep Production credentials scoped to Production. [Vercel environment scopes](https://vercel.com/docs/deployments/environments) · [Deployment protection](https://vercel.com/docs/deployment-protection)
 
 ### Verify Auth and database connectivity
 
-`/api/health` checks whether Nitro responds. To verify the deployed app reaches Supabase, use a confirmed test identity in the Supabase project configured for that deployment. The current app is an API prototype, so this check uses Supabase Auth directly.
+`/api/health` checks Nitro and the database using an anonymous Supabase RPC. To verify authentication and authenticated database access, use a confirmed test identity in the Supabase project configured for that deployment.
 
 1. In **Supabase → Authentication → Users**, select **Add user → Create new user**. Enter a disposable email and password and choose **Auto Confirm User** for the test identity. This lets you test without relying on email delivery. Keep normal email confirmation enabled for public signups.
 2. Run these commands against the configured Production deployment or the isolated Preview. Enter that deployment's URL, its matching Supabase credentials, and the test user's details. If Vercel Authentication protects the deployment, use the authenticated [`vercel curl` CLI](https://vercel.com/docs/cli/curl) for the last request as shown below.
@@ -131,15 +133,15 @@ NITRO_PRESET=vercel npm run build
 
 In PowerShell, set `$env:NITRO_PRESET = 'vercel'` before running `npm run build`, and use `Remove-Item Env:NITRO_PRESET` afterward.
 
-The local verification passed all 52 tests. The Vercel build emitted `.vercel/output/config.json` (Build Output API v3) and `.vercel/output/functions/__fallback.func/` with runtime `nodejs24.x`. The routing config sends `/api/health` to that function. Running its generated handler on loopback returned HTTP `200` with `{"status":"ok"}`. The Nuxt framework preset needs no checked-in `vercel.json` for this build. Live verification is the Preview check in step 4. [Vercel Nuxt preset](https://vercel.com/docs/frameworks/full-stack/nuxt) · [Build Output API](https://vercel.com/docs/build-output-api)
+The Vercel build emits `.vercel/output/config.json` and `.vercel/output/functions/__fallback.func/` with runtime `nodejs24.x`. The Nuxt framework preset needs no checked-in `vercel.json`. Verify the health endpoint with a configured database in step 4. [Vercel Nuxt preset](https://vercel.com/docs/frameworks/full-stack/nuxt) · [Build Output API](https://vercel.com/docs/build-output-api)
 
 ## Open decisions and risks
 
 | Decision or risk | Impact |
 | --- | --- |
 | Region | Choose Supabase's specific region before creating the project. Supabase region changes require migration to a new project. Place the Vercel function near Supabase to reduce latency on API calls. [Supabase regions](https://supabase.com/docs/guides/platform/regions) · [Vercel Function regions](https://vercel.com/docs/functions/configuring-functions/region) |
-| First deployment and Preview data | Approve the initial Production deployment separately. Decide whether Preview is health-only or uses a second Supabase project and test data. |
-| Cold starts and inactivity | Measure the first request and an authenticated request before the demo. Supabase Free projects can pause after one week of inactivity, and the process health check will still be green while the database is unavailable. Check the project from the dashboard before the demo. [Supabase Free pricing](https://supabase.com/pricing) |
+| First deployment and Preview data | Approve the initial Production deployment separately. Use an isolated Supabase project and test data for the Preview checks. |
+| Cold starts and inactivity | Measure the first request and an authenticated request before the demo. Check the latest `Supabase keep-alive` run and confirm that `/api/health` returns `200`. |
 | Free-tier limits | Supabase Free currently lists two active projects, a 500 MB database, 1 GB file storage, and separate 5 GB egress and cached-egress allowances. Vercel Hobby is for personal, non-commercial use and has usage caps. Confirm the intended use fits the plan. [Supabase pricing](https://supabase.com/pricing) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) |
 | Photo uploads | Vercel's default function request limit is 4.5 MB. The app accepts up to 5 MiB, so some uploads can receive `413` before Nitro handles them. Use smaller demo photos until B1 moves uploads directly to Storage. [Vercel Functions limits](https://vercel.com/docs/functions/limitations#request-body-size) |
 | Google and email | Decide whether to limit Google sign-in to demo test users. Google requires OAuth client credentials before you can enable the provider. Configure custom SMTP before relying on email confirmation or password reset for users outside the Supabase organization. [Supabase SMTP guide](https://supabase.com/docs/guides/auth/auth-smtp) |

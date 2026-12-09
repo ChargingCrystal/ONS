@@ -65,7 +65,7 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `GET /api/location` | Bearer | — | `200` with `partners`, `distanceKm`, and `midpoint`. Unavailable derived values are null. | `unauthorized`, `internal` |
 | `PUT /api/location` | Bearer | JSON `lat` and `lon` | `200` with the saved location row | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
-| `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, and historical `categoriesByMonth` grouped by UTC month and category key | `unauthorized`, `internal` |
+| `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, and historical `categoriesByMonth` grouped by UTC month and category key. See the [proposed B7 meeting trend](#proposed-b7-meeting-trend) for the next revision. | `unauthorized`, `internal` |
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` | `validation_failed`, `quota_exceeded`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/confirm` | Bearer | JSON `uploadId` from the reservation | `200` with the confirmed photo row. The uploader can retry using the same ID. | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
@@ -125,6 +125,25 @@ For a space with three dates created in November 2026 and no upcoming meeting, t
 ```
 
 Apply migration `006` before the frontend depends on `datesByMonth`.
+
+### Proposed B7 meeting trend
+
+The contract for review adds `nextMeetingTrend` to the dashboard response for the F8 line chart. `DashboardWithMeetingTrendResponse` describes the proposal. The live endpoint continues to use `DashboardResponse` until the implementation ships.
+
+Each point has a UTC calendar `date` (`YYYY-MM-DD`) and the integer `daysRemaining` to the UTC calendar date of `nextMeeting.meeting_at`. The series starts on the UTC date of `serverTime` and ends on the meeting date with `0`. A same-day meeting yields one point with `0`. When `nextMeeting` is `null`, the series is `[]`. The series contains one point per day up to 31 points. For longer windows, it samples 31 dates at evenly spaced intervals rounded to whole days, including both endpoints.
+
+With a server time on December 9 and a meeting on December 12, the new response field would be:
+
+```json
+{
+  "nextMeetingTrend": [
+    {"date":"2026-12-09","daysRemaining":3},
+    {"date":"2026-12-10","daysRemaining":2},
+    {"date":"2026-12-11","daysRemaining":1},
+    {"date":"2026-12-12","daysRemaining":0}
+  ]
+}
+```
 
 ### Direct photo uploads
 

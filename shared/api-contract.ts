@@ -100,6 +100,15 @@ export const dashboardResponseSchema = z.object({
   categoriesByMonth: z.array(monthTotalSchema.extend({ category: dateCategorySchema })),
   datesByMonth: z.array(monthTotalSchema).length(12),
 })
+
+/** Proposed B7 response for frontend review. */
+export const dashboardWithMeetingTrendResponseSchema = dashboardResponseSchema.extend({
+  nextMeetingTrend: z.array(z.object({
+    date: z.iso.date(),
+    daysRemaining: z.number().int().nonnegative(),
+  })).max(31),
+})
+
 export const photosResponseSchema = z.array(z.object({
   name: uuid,
   createdAt: timestamp,
@@ -134,4 +143,5 @@ export type DatesResponse = z.infer<typeof datesResponseSchema>
 export type LocationResponse = z.infer<typeof locationResponseSchema>
 export type SavedLocationResponse = z.infer<typeof savedLocationResponseSchema>
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>
+export type DashboardWithMeetingTrendResponse = z.infer<typeof dashboardWithMeetingTrendResponseSchema>
 export type PhotosResponse = z.infer<typeof photosResponseSchema>

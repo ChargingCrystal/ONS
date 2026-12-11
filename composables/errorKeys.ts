@@ -10,6 +10,7 @@ const apiMessages: Record<ApiErrorCode | 'quota_exceeded', string> = {
   invite_invalid: 'errors.api.inviteInvalid',
   already_paired: 'errors.api.alreadyPaired',
   no_space: 'errors.api.noSpace',
+  space_deleting: 'errors.api.spaceDeleting',
   not_found: 'errors.api.notFound',
   quota_exceeded: 'errors.api.quotaExceeded',
   validation_failed: 'errors.api.validationFailed',

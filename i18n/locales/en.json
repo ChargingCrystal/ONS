@@ -300,6 +300,7 @@
       "inviteInvalid": "This invitation is invalid or has already been used.",
       "alreadyPaired": "You already belong to a shared space.",
       "noSpace": "Create or join a shared space first.",
+      "spaceDeleting": "Your shared space is being deleted. Inviting and uploading photos are temporarily unavailable.",
       "notFound": "This entry was not found.",
       "quotaExceeded": "The storage for your shared photos is full (50 MB per couple). Delete a photo to free up space.",
       "validationFailed": "Please check what you entered.",

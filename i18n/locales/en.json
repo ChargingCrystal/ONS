@@ -304,8 +304,8 @@
       "retry": "Try the upload again",
       "discard": "Discard the upload",
       "leftover": {
-        "reservation": "Another attempt uses the space already reserved. If you discard the upload, that space stays blocked for about two hours.",
-        "file": "The photo may already be in storage. Try again: if you discard the upload, that storage space may stay occupied for good."
+        "reservation": "Another attempt uses the space already reserved. If you discard the upload, it is cancelled. The reserved space (5 MB) still stays blocked for up to about two hours.",
+        "file": "The photo may already be in storage. If you discard the upload, it is cancelled and a stored file is removed, as long as the connection works. The reserved space (5 MB) still stays blocked for up to about two hours."
       }
     },
     "delete": {

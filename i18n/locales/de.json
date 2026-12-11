@@ -304,8 +304,8 @@
       "retry": "Upload erneut versuchen",
       "discard": "Upload verwerfen",
       "leftover": {
-        "reservation": "Ein neuer Versuch nutzt den schon reservierten Platz. Wenn du den Upload verwirfst, bleibt der Platz etwa zwei Stunden belegt.",
-        "file": "Das Foto liegt vielleicht schon im Speicher. Versuche es erneut: Wenn du den Upload verwirfst, kann dieser Speicherplatz dauerhaft belegt bleiben."
+        "reservation": "Ein neuer Versuch nutzt den schon reservierten Platz. Wenn du den Upload verwirfst, wird er abgebrochen. Der reservierte Platz (5 MB) bleibt aber noch bis zu etwa zwei Stunden belegt.",
+        "file": "Das Foto liegt vielleicht schon im Speicher. Wenn du den Upload verwirfst, wird er abgebrochen und eine gespeicherte Datei entfernt, sofern die Verbindung klappt. Der reservierte Platz (5 MB) bleibt noch bis zu etwa zwei Stunden belegt."
       }
     },
     "delete": {

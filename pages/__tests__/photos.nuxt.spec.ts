@@ -390,7 +390,9 @@ describe('an upload that fails', () => {
     const page = await failing()
 
     expect(alerts(page)[0]).toContain('Das Hochladen in den Speicher hat nicht geklappt.')
-    expect(page.text()).toContain('kann dieser Speicherplatz dauerhaft belegt bleiben')
+    expect(page.text()).toContain('wird er abgebrochen')
+    expect(page.text()).toContain('noch bis zu etwa zwei Stunden belegt')
+    expect(page.text()).not.toContain('dauerhaft')
     expect(hasButton(page, 'Upload erneut versuchen')).toBe(true)
     expect(hasButton(page, 'Upload verwerfen')).toBe(true)
     expect(button(page, CHOOSE).attributes('aria-disabled')).toBe('true')
@@ -411,6 +413,7 @@ describe('an upload that fails', () => {
 
     await button(page, 'Upload verwerfen').trigger('click')
 
+    await vi.waitFor(() => expect(photos.requests.cancel).toHaveBeenCalledTimes(1))
     expect(page.text()).not.toContain(NOT_THERE)
     expect(button(page, CHOOSE).attributes('aria-disabled')).toBe('false')
     expect(document.activeElement).toBe(button(page, CHOOSE).element)

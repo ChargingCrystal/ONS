@@ -315,6 +315,165 @@ describe('when a step fails', () => {
   })
 })
 
+// Cancelling frees the file and closes the reservation. The 5 MiB hold stays until it expires,
+// so the person is never made to wait for it.
+describe('cancelling an upload', () => {
+  const calledBefore = (first: ReturnType<typeof vi.fn>, later: ReturnType<typeof vi.fn>, laterCall: number) =>
+    first.mock.invocationCallOrder[0]! < later.mock.invocationCallOrder[laterCall]!
+
+  test('calls nothing when no place was reserved', async () => {
+    const upload = usePhotoUpload()
+    photos.failOnce('reserve', 500, 'internal')
+    await upload.select(aFile())
+    expect(upload.leftover.value).toBe('nothing')
+
+    upload.discard()
+    await flushPromises()
+
+    expect(upload.pending.value).toBe(false)
+    expect(photos.requests.cancel).not.toHaveBeenCalled()
+  })
+
+  test('cancels the reservation exactly once when the upload is discarded', async () => {
+    const upload = usePhotoUpload()
+    loseConnection()
+    await upload.select(aFile())
+    const [uploadId] = [...photos.reservations.keys()]
+
+    upload.discard()
+    await vi.waitFor(() => expect(photos.requests.cancel).toHaveBeenCalledWith(uploadId))
+    await flushPromises()
+
+    expect(photos.requests.cancel).toHaveBeenCalledTimes(1)
+  })
+
+  test('removes a file that has already been stored', async () => {
+    const upload = usePhotoUpload()
+    photos.failOnce('confirm', 500, 'internal')
+    await upload.select(aFile())
+    expect(photos.files.size).toBe(1)
+
+    upload.discard()
+
+    await vi.waitFor(() => expect(photos.files.size).toBe(0))
+  })
+
+  test('does not wait for the answer', async () => {
+    const upload = usePhotoUpload()
+    loseConnection()
+    await upload.select(aFile())
+    const release = photos.holdNext('cancel')
+
+    upload.discard()
+
+    expect(upload.pending.value).toBe(false)
+    expect(upload.failure.value).toBeUndefined()
+    release()
+    await flushPromises()
+  })
+
+  test('goes on as usual when the cancellation fails', async () => {
+    const upload = usePhotoUpload()
+    loseConnection()
+    await upload.select(aFile())
+    photos.failOnce('cancel', 500, 'internal')
+
+    upload.discard()
+    await vi.waitFor(() => expect(photos.requests.cancel).toHaveBeenCalledTimes(1))
+    await flushPromises()
+
+    expect(upload.pending.value).toBe(false)
+    expect(upload.failure.value).toBeUndefined()
+    expect(upload.selectionError.value).toBeUndefined()
+    await upload.select(aFile())
+    expect(photos.stored()).toHaveLength(1)
+  })
+
+  test('does nothing while a step is running', async () => {
+    const upload = usePhotoUpload()
+    const release = photos.holdNext('reserve')
+    const running = upload.select(aFile())
+    await vi.waitFor(() => expect(photos.requests.reserve).toHaveBeenCalled())
+
+    upload.discard()
+    release()
+    await running
+
+    expect(photos.requests.cancel).not.toHaveBeenCalled()
+    expect(photos.stored()).toHaveLength(1)
+  })
+
+  test.each([
+    ['the stored file does not match', 400, 'validation_failed'],
+    ['the upload cannot be found right after sending it', 404, 'not_found'],
+  ])('cancels the old reservation before reserving again when %s', async (_name, status, code) => {
+    const upload = usePhotoUpload()
+    photos.failOnce('confirm', status, code)
+    await upload.select(aFile())
+    const [oldId] = [...photos.reservations.keys()]
+
+    await upload.retry()
+
+    expect(photos.requests.cancel).toHaveBeenCalledTimes(1)
+    expect(photos.requests.cancel).toHaveBeenCalledWith(oldId)
+    expect(photos.requests.reserve).toHaveBeenCalledTimes(2)
+    expect(calledBefore(photos.requests.cancel, photos.requests.reserve, 1)).toBe(true)
+    expect(photos.stored()).toHaveLength(1)
+  })
+
+  test('cancels the old reservation before reserving again when its address has expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    const upload = usePhotoUpload()
+    loseConnection()
+    await upload.select(aFile())
+    const [oldId] = [...photos.reservations.keys()]
+    vi.setSystemTime(new Date('2026-12-01T12:00:01Z'))
+
+    await upload.retry()
+
+    expect(photos.requests.cancel).toHaveBeenCalledWith(oldId)
+    expect(calledBefore(photos.requests.cancel, photos.requests.reserve, 1)).toBe(true)
+    expect(photos.stored()).toHaveLength(1)
+  })
+
+  test('starts over even when cancelling the old reservation fails', async () => {
+    const upload = usePhotoUpload()
+    photos.failOnce('confirm', 400, 'validation_failed')
+    photos.failOnce('cancel', 500, 'internal')
+    await upload.select(aFile())
+
+    await upload.retry()
+
+    expect(photos.requests.reserve).toHaveBeenCalledTimes(2)
+    expect(photos.stored()).toHaveLength(1)
+  })
+
+  test('does not cancel a reservation that was used', async () => {
+    const upload = usePhotoUpload()
+
+    await upload.select(aFile())
+    upload.discard()
+    await flushPromises()
+
+    expect(photos.requests.cancel).not.toHaveBeenCalled()
+  })
+
+  // Without a signed-in person there is no token, and nothing may be invented.
+  test('does not try to cancel for somebody who has signed out', async () => {
+    const upload = usePhotoUpload()
+    loseConnection()
+    await upload.select(aFile())
+
+    fake.endSession()
+    await useSessionStore().signIn('ben@example.org', 'secret-12')
+    upload.discard()
+    await flushPromises()
+
+    expect(photos.requests.cancel).not.toHaveBeenCalled()
+  })
+})
+
 describe('an unfinished upload', () => {
   test('is still there after leaving the page', async () => {
     loseConnection()

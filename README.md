@@ -66,7 +66,7 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `GET /api/location` | Bearer | — | `200` with `partners`, `distanceKm`, and `midpoint`. Unavailable derived values are null. | `unauthorized`, `internal` |
 | `PUT /api/location` | Bearer | JSON `lat` and `lon` | `200` with the saved location row | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
-| `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, and historical `categoriesByMonth` grouped by UTC month and category key. The [B7 meeting history contract](#b7-meeting-history-contract) describes the next revision. | `unauthorized`, `internal` |
+| `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, historical `categoriesByMonth`, twelve UTC `meetingDaysByMonth` counts, and nullable `averageDaysBetweenMeetings` | `unauthorized`, `internal` |
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` while the space accepts uploads | `validation_failed`, `quota_exceeded`, `no_space`, `space_deleting`, `unauthorized`, `internal` |
 | `POST /api/photos/confirm` | Bearer | JSON `uploadId` from the reservation | `200` with the confirmed photo row. The uploader can retry using the same ID. | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
@@ -117,7 +117,7 @@ The app does not expose an Auth account-deletion endpoint or require a service-r
 
 Use `datesByMonth` for the monthly trend and `categoriesByMonth` for category breakdowns. Both group dates by their UTC creation month. The trend includes the current UTC month and the eleven preceding months in chronological order, with zeros for gaps. The category breakdown continues to include all recorded months. Use `serverTime` with `nextMeeting` for the countdown.
 
-For a space with three dates created in November 2026 and no upcoming meeting, the response is:
+The planning and countdown fields for a space with three dates created in November 2026 and no upcoming meeting are:
 
 ```json
 {
@@ -139,7 +139,7 @@ Apply migration `006` before the frontend depends on `datesByMonth`.
 
 ### B7 meeting history contract
 
-Use the existing `datesByMonth` for the F8 line chart and compute the cumulative series in the frontend. It shows when date ideas were created. `DashboardWithMeetingHistoryResponse` describes the additional meeting history planned for B7. The live endpoint uses `DashboardResponse` until the implementation ships.
+Use `datesByMonth` for the F8 line chart and compute the cumulative series in the frontend. It shows when date ideas were created. Apply migration `010` before using the meeting history fields in `DashboardResponse`.
 
 `meetingDaysByMonth` contains twelve `{ month, meetingDays }` entries in the same chronological UTC months as `datesByMonth`, including zero counts. Count a UTC calendar day once if any date on it has `status = 'done'` and `meeting_at` at or before `serverTime`. Entries with an unset `meeting_at` do not contribute.
 

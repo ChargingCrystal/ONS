@@ -7,7 +7,7 @@ import { ANN, SPACE_ID } from './fake-space-api'
 // An in-memory stand-in for the photo routes and the private storage bucket.
 // It lives in a __tests__ folder, so Nuxt does not auto-import it.
 
-type Action = 'list' | 'reserve' | 'confirm' | 'delete'
+type Action = 'list' | 'reserve' | 'confirm' | 'delete' | 'cancel'
 type Photo = PhotosResponse[number]
 
 export function photoId(number: number) {
@@ -43,8 +43,10 @@ export function fakePhotosApi() {
   const files = new Map<string, Blob>()
 
   const backend = {
-    requests: { list: vi.fn(), reserve: vi.fn(), confirm: vi.fn(), delete: vi.fn() },
+    requests: { list: vi.fn(), reserve: vi.fn(), confirm: vi.fn(), delete: vi.fn(), cancel: vi.fn() },
     reservations,
+    // The ids of the cancelled uploads, in the order of the requests.
+    cancelled: [] as string[],
     files,
     // False: the list keeps handing out the same address.
     renewUrls: true,
@@ -125,6 +127,27 @@ export function fakePhotosApi() {
     }))
   }
 
+  // DELETE /api/photos/uploads/:uploadId answers 204 for every well-formed id. It also removes
+  // a stored file and closes the reservation, if the caller owns it.
+  function routeCancel(uploadId: string) {
+    removals.push(registerEndpoint(`/api/photos/uploads/${uploadId}`, {
+      method: 'DELETE',
+      handler: async (event) => {
+        backend.requests.cancel(uploadId)
+        return answer('cancel', () => {
+          const reservation = reservations.get(uploadId)
+          if (reservation) {
+            files.delete(reservation.path)
+            reservations.delete(uploadId)
+          }
+          backend.cancelled.push(uploadId)
+          setResponseStatus(event, 204)
+          return null
+        })
+      },
+    }))
+  }
+
   removals.push(registerEndpoint('/api/photos', {
     method: 'GET',
     handler: async (event) => {
@@ -154,6 +177,7 @@ export function fakePhotosApi() {
         const uploadId = photoId(reserved)
         const path = `${SPACE_ID}/${uploadId}`
         reservations.set(uploadId, { path, ...body })
+        routeCancel(uploadId)
         return { uploadId, path, signedUrl: `https://storage.test/upload/${uploadId}`, token: `token-${reserved}` }
       })
     },

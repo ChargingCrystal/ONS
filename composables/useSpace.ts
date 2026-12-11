@@ -36,6 +36,8 @@ const inviteReactions: Reactions = {
   // For this route the code means that the second place is taken.
   already_paired: { notice: { messageKey: 'errors.space.partnerJoined', tone: 'info' }, reload: true },
   no_space: { notice: { messageKey: 'errors.space.noLongerInSpace', tone: 'error' }, reload: true },
+  // The space is being deleted: load it again, so that the screen shows the deletion.
+  space_deleting: { reload: true },
 }
 
 const nameReactions: Reactions = {
@@ -55,6 +57,9 @@ export function useSpace() {
 
   const state = computed(() => store.state)
   const notice = computed(() => store.notice)
+  const spaceId = computed(() => store.spaceId)
+  const deletionPending = computed(() => store.deletionPending)
+  const retryAt = computed(() => store.retryAt)
 
   // Loads the space. Returns false if that failed; the state then says why.
   async function load({ discardOld = false } = {}) {
@@ -152,13 +157,41 @@ export function useSpace() {
     }, nameReactions)
   }
 
+  // Handles the answer of a request that removes the space or the last membership.
+  //   204: it is done, and the space is gone.
+  //   202: existing uploads still protect the space. The deletion is pending and the person stays.
+  async function settleRemoval(answer: unknown, done: SpaceNotice) {
+    const pending = pendingDeletionOf(answer)
+    if (!pending) {
+      store.startRequest().loaded(null)
+      store.notice = done
+      return
+    }
+    store.markDeletionPending(pending.retryAt)
+    store.notice = { messageKey: 'space.notice.deletionScheduled', tone: 'info' }
+    // The reload only confirms what the answer said. If it fails, the known state stays.
+    await refresh()
+  }
+
   function leave() {
     return act(async () => {
-      await api('/api/space/membership', { method: 'DELETE' })
-      // The empty answer already says that there is no space now.
-      store.startRequest().loaded(null)
-      store.notice = { messageKey: 'space.notice.left', tone: 'info' }
+      const answer = await api<unknown>('/api/space/membership', { method: 'DELETE' })
+      await settleRemoval(answer, { messageKey: 'space.notice.left', tone: 'info' })
     })
+  }
+
+  // The id ties the request to the space that the person confirmed.
+  function deleteSpace(id: string) {
+    return act(async () => {
+      const answer = await api<unknown>('/api/space', { method: 'DELETE', body: { spaceId: id } })
+      await settleRemoval(answer, { messageKey: 'space.notice.deleted', tone: 'info' })
+    })
+  }
+
+  // Tries again after a 202, with the id of the space that is being deleted.
+  async function retryDeletion(): Promise<Outcome> {
+    const id = store.spaceId
+    return id ? deleteSpace(id) : { ok: false }
   }
 
   // The warning before leaving depends on whether somebody stays behind.
@@ -177,5 +210,20 @@ export function useSpace() {
     return store.state.status === 'waiting' || store.state.status === 'paired'
   }
 
-  return { state, notice, refresh, create, join, renewInvite, saveName, leave, checkBeforeLeaving }
+  return {
+    state,
+    notice,
+    spaceId,
+    deletionPending,
+    retryAt,
+    refresh,
+    create,
+    join,
+    renewInvite,
+    saveName,
+    leave,
+    deleteSpace,
+    retryDeletion,
+    checkBeforeLeaving,
+  }
 }

@@ -75,7 +75,8 @@
       "renewHint": "The old code stops working immediately.",
       "noCode": "There is no valid invite code right now.",
       "create": "Create code",
-      "gotCode": "Did you get a code yourself? Then leave this space first."
+      "gotCode": "Did you get a code yourself? Then leave this space first.",
+      "blocked": "Inviting is temporarily unavailable because the space is being deleted."
     },
     "members": {
       "title": "Members",
@@ -94,17 +95,39 @@
       "open": "Leave space",
       "title": "Leave this space?",
       "paired": "You lose access to your shared dates and photos. They are not deleted: they stay in the space, and whoever joins it later can see them. Your saved location is removed.",
-      "alone": "You are the only person in this space. If you leave, nobody can get into it again, not even you. Dates and photos are not deleted, but they can no longer be reached in the app. The invite code stops working and your location is removed.",
+      "alone": "You are the only person in this space. If you leave, the space is permanently deleted with all its dates, photos and your location. This cannot be undone. Photo uploads in progress can delay this by up to two hours.",
+      "deleting": "This space is being deleted. If you leave now, the deletion is completed: all dates, photos and locations are then permanently deleted for both of you. Photo uploads in progress can delay this by up to two hours.",
       "confirm": "Yes, leave",
       "cancel": "Stay"
+    },
+    "delete": {
+      "title": "Delete space",
+      "explanation": "Deletes the shared space and everything in it, for both of you.",
+      "open": "Delete space",
+      "dialogTitle": "Delete this space?",
+      "consequences": "The space is deleted with all its dates, photos and saved locations, for both of you. This cannot be undone. Photo uploads in progress can delay the deletion by up to two hours.",
+      "understood": "I understand that everything is deleted and cannot be restored.",
+      "cancel": "Keep space",
+      "confirm": "Delete permanently"
+    },
+    "deletion": {
+      "title": "Deletion scheduled",
+      "explanation": "Your shared space is deleted as soon as photo uploads in progress are finished.",
+      "retryAt": "You can try again from {time}.",
+      "retryNow": "You can finish the deletion now.",
+      "blocked": "Inviting and photo uploads are not possible in the meantime. You can still view and edit dates.",
+      "retry": "Try again"
     },
     "hint": {
       "none": "Create a shared space or join one with a code.",
       "waiting": "Your space is still waiting for your partner.",
+      "deleting": "Your space is being deleted. Inviting and photo uploads are temporarily unavailable.",
       "link": "Go to the space"
     },
     "notice": {
-      "left": "You have left the space."
+      "left": "You have left the space.",
+      "deleted": "The space has been deleted.",
+      "deletionScheduled": "The deletion is scheduled. It completes as soon as photo uploads in progress are finished."
     }
   },
   "dates": {
@@ -265,6 +288,7 @@
     "upload": {
       "title": "Add a photo",
       "hint": "JPEG, PNG or WebP up to 25 MB. Photos are made smaller. The place where they were taken and other extra data are removed.",
+      "blocked": "Photo uploads are temporarily unavailable because your space is being deleted.",
       "choose": "Choose a photo",
       "camera": "Take a photo",
       "step": {

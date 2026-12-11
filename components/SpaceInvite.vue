@@ -2,6 +2,8 @@
 // While waiting for the second person: the invite code, or a button to get one.
 const props = defineProps<{
   invite: string | null
+  // True while the space is being deleted. No new code can be made then.
+  blocked: boolean
 }>()
 
 const { t } = useI18n()
@@ -27,7 +29,7 @@ async function copy() {
 }
 
 async function newCode() {
-  if (pending.value) {
+  if (pending.value || props.blocked) {
     return
   }
   pending.value = true
@@ -39,6 +41,12 @@ async function newCode() {
 <template>
   <section class="flex flex-col gap-3">
     <h2 class="text-xl">{{ t('space.invite.title') }}</h2>
+    <p
+      v-if="props.blocked"
+      class="text-muted"
+    >
+      {{ t('space.invite.blocked') }}
+    </p>
 
     <template v-if="props.invite">
       <p class="text-muted">{{ t('space.invite.explanation') }}</p>
@@ -62,7 +70,7 @@ async function newCode() {
       <!-- aria-disabled, because a disabled button would lose the keyboard focus. -->
       <button
         type="button"
-        :aria-disabled="pending"
+        :aria-disabled="pending || props.blocked"
         class="min-h-touch rounded-md border border-field bg-surface px-4 font-strong aria-disabled:cursor-wait aria-disabled:faded"
         @click="newCode"
       >
@@ -75,7 +83,7 @@ async function newCode() {
       <p class="text-muted">{{ t('space.invite.noCode') }}</p>
       <button
         type="button"
-        :aria-disabled="pending"
+        :aria-disabled="pending || props.blocked"
         class="min-h-touch rounded-md bg-accent px-4 font-strong text-on-accent aria-disabled:cursor-wait aria-disabled:faded"
         @click="newCode"
       >

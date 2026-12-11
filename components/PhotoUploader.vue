@@ -8,6 +8,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { deletionPending } = useSpace()
 const { step, pending, failure, selectionError, completed, leftover, select, retry, discard } = usePhotoUpload()
 
 // The order of the steps, for "step 2 of 4".
@@ -22,7 +23,8 @@ const cameraInput = useTemplateRef<HTMLInputElement>('cameraInput')
 const added = ref(false)
 
 // While a step runs or an upload is unfinished, no other photo can be chosen.
-const blocked = computed(() => Boolean(step.value) || pending.value)
+// During a pending deletion of the space, the API refuses new uploads.
+const blocked = computed(() => Boolean(step.value) || pending.value || deletionPending.value)
 
 watch(completed, () => {
   added.value = true
@@ -77,6 +79,12 @@ async function throwAway() {
       {{ t('photos.upload.title') }}
     </h2>
     <p class="text-sm text-muted">{{ t('photos.upload.hint') }}</p>
+    <p
+      v-if="deletionPending"
+      class="rounded-md border border-field p-3"
+    >
+      {{ t('photos.upload.blocked') }}
+    </p>
 
     <p
       v-if="selectionError"

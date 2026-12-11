@@ -1,6 +1,19 @@
 import { describe, expect, test } from 'vitest'
-import { joinSpaceRequestSchema, updateProfileRequestSchema } from '../../shared/api-contract'
-import { DISPLAY_NAME_MAX, displayNameError, inviteCodeError, normalizeInviteCode } from '../spaceRules'
+import {
+  joinSpaceRequestSchema,
+  spaceDeletionPendingResponseSchema,
+  updateProfileRequestSchema,
+} from '../../shared/api-contract'
+import {
+  DISPLAY_NAME_MAX,
+  canRetryDeletion,
+  displayNameError,
+  formatRetryTime,
+  inviteCodeError,
+  leaveWarning,
+  normalizeInviteCode,
+  pendingDeletionOf,
+} from '../spaceRules'
 
 const code = 'a1'.repeat(16)
 
@@ -67,5 +80,72 @@ describe('display names', () => {
   ])('agree with the contract (%j)', (name) => {
     const accepted = updateProfileRequestSchema.safeParse({ display_name: name }).success
     expect(displayNameError(name) === undefined).toBe(accepted)
+  })
+})
+
+describe('retrying a pending deletion', () => {
+  const retryAt = '2026-12-12T14:30:00.000Z'
+  const at = (iso: string) => Date.parse(iso)
+
+  test('is possible at once when there is no waiting time left', () => {
+    expect(canRetryDeletion(null, at('2026-12-12T00:00:00.000Z'))).toBe(true)
+  })
+
+  test('has to wait until the time given by the API', () => {
+    expect(canRetryDeletion(retryAt, at('2026-12-12T14:29:59.999Z'))).toBe(false)
+  })
+
+  test.each(['2026-12-12T14:30:00.000Z', '2026-12-12T16:00:00.000Z'])('is possible from %s on', (now) => {
+    expect(canRetryDeletion(retryAt, at(now))).toBe(true)
+  })
+
+  // A time that cannot be read must not lock the person out for good.
+  test('is possible when the time cannot be read', () => {
+    expect(canRetryDeletion('not a time', at('2026-12-12T00:00:00.000Z'))).toBe(true)
+  })
+
+  test('shows the time in the language and time zone of the viewer', () => {
+    expect(formatRetryTime(retryAt, 'de-DE', 'Europe/Berlin')).toContain('15:30')
+    expect(formatRetryTime(retryAt, 'de-DE', 'Europe/Berlin')).toContain('Dezember')
+    expect(formatRetryTime(retryAt, 'en-GB', 'Europe/London')).toContain('14:30')
+    expect(formatRetryTime(retryAt, 'nl-NL', 'Europe/Amsterdam')).toContain('december')
+  })
+})
+
+describe('the answer of a deletion', () => {
+  const pending = { spaceId: '00000000-0000-4000-8000-000000000001', retryAt: '2026-12-12T14:30:00.000Z' }
+
+  test('is recognized as pending, like the contract describes it', () => {
+    expect(spaceDeletionPendingResponseSchema.safeParse(pending).success).toBe(true)
+    expect(pendingDeletionOf(pending)).toEqual(pending)
+  })
+
+  // 204 has no body. Depending on the fetch layer it arrives as one of these.
+  test.each([undefined, null, ''])('is done when there is no body (%j)', (answer) => {
+    expect(pendingDeletionOf(answer)).toBeUndefined()
+  })
+
+  test.each([
+    ['without a time', { spaceId: pending.spaceId }],
+    ['without a space', { retryAt: pending.retryAt }],
+    ['with a number as time', { spaceId: pending.spaceId, retryAt: 5 }],
+    ['of another shape', { id: pending.spaceId }],
+  ])('is not pending when it is %s', (_name, answer) => {
+    expect(pendingDeletionOf(answer)).toBeUndefined()
+  })
+})
+
+describe('the warning before leaving', () => {
+  test('is the normal one while somebody stays behind', () => {
+    expect(leaveWarning({ memberCount: 2, deletionPending: false })).toBe('shared')
+  })
+
+  test('is the final one for the last person', () => {
+    expect(leaveWarning({ memberCount: 1, deletionPending: false })).toBe('final')
+  })
+
+  // Leaving a space whose deletion is pending runs the same cleanup.
+  test('is the final one during a pending deletion, even with two members', () => {
+    expect(leaveWarning({ memberCount: 2, deletionPending: true })).toBe('final')
   })
 })

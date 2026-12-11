@@ -21,6 +21,12 @@ export const useSpaceStore = defineStore('space', () => {
     loadError: loadError.value,
   }))
 
+  const spaceId = computed(() => space.value?.id)
+  // The API sends "deletion" as null for an active space, and not at all before migration 009.
+  const deletionPending = computed(() => Boolean(space.value?.deletion))
+  // null: no waiting time is left, so the deletion can be retried at once.
+  const retryAt = computed(() => space.value?.deletion?.retryAt ?? null)
+
   // Only the answer to the newest request counts.
   let newest = 0
 
@@ -46,6 +52,13 @@ export const useSpaceStore = defineStore('space', () => {
     }
   }
 
+  // A 202 answer says that the deletion is pending. This is true even before the space is loaded again.
+  function markDeletionPending(until: string) {
+    if (space.value) {
+      startRequest().loaded({ ...space.value, deletion: { retryAt: until } })
+    }
+  }
+
   function clear() {
     newest += 1
     space.value = undefined
@@ -61,5 +74,5 @@ export const useSpaceStore = defineStore('space', () => {
     }
   }, { flush: 'sync' })
 
-  return { state, notice, startRequest, clear }
+  return { state, notice, spaceId, deletionPending, retryAt, startRequest, markDeletionPending, clear }
 })

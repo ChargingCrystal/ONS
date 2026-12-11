@@ -543,3 +543,39 @@ describe('deleting a photo', () => {
     expect(tiles(page)).toEqual([] as DOMWrapper<Element>[])
   })
 })
+
+describe('while the space is being deleted', () => {
+  beforeEach(() => {
+    space.space = spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)], null, { retryAt: '2026-12-12T14:30:00.000Z' })
+  })
+
+  test('says so to both members and points to the space page', async () => {
+    const page = await open()
+
+    expect(page.text()).toContain('Euer Bereich wird gerade gelöscht.')
+    expect(page.findAll('a').map(link => link.attributes('href'))).toEqual(['/space'])
+  })
+
+  test('turns off adding photos and says why', async () => {
+    const page = await open()
+
+    expect(page.text()).toContain('Foto-Uploads sind vorübergehend nicht möglich')
+    expect(button(page, CHOOSE).attributes('aria-disabled')).toBe('true')
+    expect(photos.requests.reserve).not.toHaveBeenCalled()
+  })
+
+  test('still shows the photos that are there', async () => {
+    photos.seed(aPhoto(1))
+    const page = await open()
+
+    expect(images(page)).toHaveLength(1)
+  })
+
+  test('adds photos as usual in an active space', async () => {
+    space.space = spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)], null, null)
+    const page = await open()
+
+    expect(page.text()).not.toContain('wird gerade gelöscht')
+    expect(button(page, CHOOSE).attributes('aria-disabled')).not.toBe('true')
+  })
+})

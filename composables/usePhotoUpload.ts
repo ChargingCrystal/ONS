@@ -86,6 +86,11 @@ export function usePhotoUpload() {
       return
     }
 
+    // Uploads are stopped while the space is deleted. Loading it again shows the pending deletion.
+    if (code === 'space_deleting') {
+      space.refresh()
+    }
+
     let messageKey = failedStep === 'uploading' ? 'errors.photo.upload' : 'errors.unexpected'
     if (error instanceof ApiError) {
       messageKey = error.messageKey

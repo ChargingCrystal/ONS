@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useSessionStore } from '../../stores/session'
 import { usePhotoUpload } from '../usePhotoUpload'
+import { useSpace } from '../useSpace'
 import { createFakeAuth } from './fake-auth'
 import { aFile, fakeDecoder } from './fake-image'
 import { fakePhotosApi } from './fake-photos-api'
@@ -383,5 +384,23 @@ describe('an unfinished upload', () => {
     expect(send).not.toHaveBeenCalled()
     expect(photos.requests.confirm).not.toHaveBeenCalled()
     expect(upload.pending.value).toBe(false)
+  })
+})
+
+describe('when the space is being deleted', () => {
+  test('explains why no place can be reserved and learns about the deletion', async () => {
+    space.space = spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)], null, { retryAt: '2026-12-12T14:30:00.000Z' })
+    const upload = usePhotoUpload()
+    const known = useSpace()
+    expect(known.deletionPending.value).toBe(false)
+    photos.failOnce('reserve', 409, 'space_deleting')
+
+    await upload.select(aFile())
+    await flushPromises()
+
+    expect(upload.failure.value).toEqual({ step: 'reserving', messageKey: 'errors.api.spaceDeleting' })
+    expect(send).not.toHaveBeenCalled()
+    // The space is loaded again in the background.
+    await vi.waitFor(() => expect(known.deletionPending.value).toBe(true))
   })
 })

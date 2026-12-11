@@ -3,9 +3,13 @@
 // is no partner. It shows nothing while loading, after a failed load, and to a pair.
 // The pages load the space themselves (in their composables), so nothing is requested here.
 const { t } = useI18n()
-const { state } = useSpace()
+const { state, deletionPending } = useSpace()
 
 const textKey = computed(() => {
+  // For both members, because the API tells both about it.
+  if (deletionPending.value) {
+    return 'space.hint.deleting'
+  }
   if (state.value.status === 'none') {
     return 'space.hint.none'
   }

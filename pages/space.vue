@@ -2,7 +2,7 @@
 // Pairing (F1): create or join a space, see both names, leave it again.
 const { t } = useI18n()
 const store = useSpaceStore()
-const { state, notice, refresh } = useSpace()
+const { state, notice, refresh, deletionPending } = useSpace()
 
 // Loads the space now and keeps it current while this page is open.
 useSpaceAutoRefresh(refresh)
@@ -19,16 +19,22 @@ const statusText = computed(() => {
 
 // When the screen changes, the element that had the focus may disappear.
 // The focus then moves to the heading instead of getting lost.
-watch(() => state.value.status, async (_status, previous) => {
-  if (previous === 'loading') {
-    return
-  }
+async function keepFocus() {
   await nextTick()
   const focused = document.activeElement
   if (!focused || focused === document.body || !focused.isConnected) {
     heading.value?.focus({ preventScroll: true })
   }
+}
+
+watch(() => state.value.status, (_status, previous) => {
+  if (previous !== 'loading') {
+    keepFocus()
+  }
 })
+
+// The delete button is replaced by the pending deletion, and the other way round.
+watch(deletionPending, keepFocus)
 
 // A message belongs to this visit only.
 onBeforeUnmount(() => {
@@ -94,13 +100,16 @@ onBeforeUnmount(() => {
       <SpaceInvite
         v-if="state.status === 'waiting'"
         :invite="state.invite"
+        :blocked="deletionPending"
       />
       <!-- The same element in both states, so a half-typed name survives the change. -->
       <SpaceMembers
         :me="state.me"
         :partner="state.status === 'paired' ? state.partner : undefined"
       />
-      <SpaceLeave :alone="state.status === 'waiting'" />
+      <SpaceDeletionPending v-if="deletionPending" />
+      <SpaceDelete v-else />
+      <SpaceLeave :member-count="state.status === 'waiting' ? 1 : 2" />
     </div>
   </section>
 </template>

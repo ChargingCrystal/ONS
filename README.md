@@ -64,7 +64,7 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `PATCH /api/dates/:id` | Bearer | UUID `id` and at least one writable date field. A supplied `category` must be a key. | `200` with the updated date row | `validation_failed`, `not_found`, `unauthorized`, `internal` |
 | `DELETE /api/dates/:id` | Bearer | UUID `id` | `204` | `validation_failed`, `not_found`, `unauthorized`, `internal` |
 | `GET /api/location` | Bearer | — | `200` with `partners`, `distanceKm`, and `midpoint`. Unavailable derived values are null. | `unauthorized`, `internal` |
-| `PUT /api/location` | Bearer | JSON `lat` and `lon` | `200` with the saved location row | `validation_failed`, `no_space`, `unauthorized`, `internal` |
+| `PUT /api/location` | Bearer | JSON numbers `lat` (`−90` to `90`) and `lon` (`−180` to `180`) | `200` with the saved location row. The server validates the original ranges and then rounds both coordinates to two decimal places. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
 | `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, historical `categoriesByMonth`, twelve UTC `meetingDaysByMonth` counts, and nullable `averageDaysBetweenMeetings` | `unauthorized`, `internal` |
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |

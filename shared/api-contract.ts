@@ -11,6 +11,7 @@ const coordinates = {
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
 }
+const coordinateFormatter = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 2 })
 
 export const joinSpaceRequestSchema = z.strictObject({ code: invite })
 export const createDateRequestSchema = z.strictObject({
@@ -29,7 +30,10 @@ export const datesQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).default('desc'),
   offset,
 })
-export const updateLocationRequestSchema = z.strictObject(coordinates)
+export const updateLocationRequestSchema = z.strictObject(coordinates).transform(({ lat, lon }) => ({
+  lat: Number(coordinateFormatter.format(lat)),
+  lon: Number(coordinateFormatter.format(lon)),
+}))
 export const photosQuerySchema = z.object({ offset })
 export const photoParamsSchema = z.object({ name: uuid })
 export const photoUploadParamsSchema = z.object({ uploadId: uuid })

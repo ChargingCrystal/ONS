@@ -117,6 +117,14 @@ export const dashboardResponseSchema = z.object({
 
 export const dashboardWithMeetingHistoryResponseSchema = dashboardResponseSchema
 
+export const photoReactionKeySchema = z.enum(['heart', 'laugh', 'wow', 'sad', 'thumbs_up'])
+export const setPhotoReactionRequestSchema = z.strictObject({ reaction: photoReactionKeySchema })
+const photoReactionSchema = z.object({ userId: uuid, reaction: photoReactionKeySchema })
+const photoReactionsSchema = z.array(photoReactionSchema).max(2).refine(reactions => {
+  return new Set(reactions.map(reaction => reaction.userId)).size === reactions.length
+}, 'Each member can react once per photo')
+
+/** Also accepts responses from older gallery fixtures and deployments. */
 export const photosResponseSchema = z.array(z.object({
   name: uuid,
   createdAt: timestamp,
@@ -124,15 +132,9 @@ export const photosResponseSchema = z.array(z.object({
   mime: photoContentTypeSchema,
   size: photoSizeSchema,
   uploadedBy: uuid.nullable(),
+  reactions: photoReactionsSchema.optional(),
 }))
 
-/** Proposed gallery contract for photo reactions. */
-export const photoReactionKeySchema = z.enum(['heart', 'laugh', 'wow', 'sad', 'thumbs_up'])
-export const setPhotoReactionRequestSchema = z.strictObject({ reaction: photoReactionKeySchema })
-const photoReactionSchema = z.object({ userId: uuid, reaction: photoReactionKeySchema })
-const photoReactionsSchema = z.array(photoReactionSchema).max(2).refine(reactions => {
-  return new Set(reactions.map(reaction => reaction.userId)).size === reactions.length
-}, 'Each member can react once per photo')
 export const photosWithReactionsResponseSchema = z.array(photosResponseSchema.element.extend({
   reactions: photoReactionsSchema,
 }))

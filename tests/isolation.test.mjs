@@ -312,6 +312,23 @@ test('photo upload cancellation preserves an already confirmed photo', async () 
   assert.deepEqual((await pg.query('select name from storage.objects')).rows, [{ name: upload.path }])
 })
 
+test('photo upload cancellation keeps the expiry of a possibly issued link for deletion and quota', async () => {
+  await createPhotoSpace()
+  const upload = await reservePhoto(100)
+  const before = (await pg.query('select space_deletion_retry_at() as retry_at')).rows[0].retry_at
+  await pg.query('select cancel_photo_upload($1)', [upload.uploadId])
+  const after = (await pg.query('select space_deletion_retry_at() as retry_at')).rows[0].retry_at
+  assert.notEqual(before, null)
+  assert.deepEqual(after, before)
+
+  for (let index = 0; index < 9; index++) {
+    await reservePhoto(1)
+  }
+  await assert.rejects(reservePhoto(1), { code: 'PT409' })
+  await expireUploadReservation(upload.uploadId)
+  await reservePhoto(1)
+})
+
 async function expireUploadReservation(id) {
   await pg.exec('reset role')
   await pg.query(`

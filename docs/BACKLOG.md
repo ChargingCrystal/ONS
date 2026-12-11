@@ -9,77 +9,94 @@
 - **F7/F8 Dashboard** (countdown, dates created per month, category totals): done (PR #19).
 - **F6 Location** (save and delete the own location, distance and midpoint, link to OpenStreetMap; no map): done (PR #20).
 - **Landing page** (start page `/`, `/en`, `/nl` with register and sign-in; "frontend prompt F10", not requirement F10): done (PR #21).
-- **F3 Photos** (add from file or camera, shared gallery, delete; no captions, albums or zoom):
-  claimed by `Filionus`, branch `feat/photos`, in progress.
-- **F3 Photos, wish for the backend:** an endpoint that cancels an open upload, for example
-  `DELETE /api/photos/uploads/:uploadId`. An unfinished upload blocks 5 MiB for more than two hours, and a file that
-  was stored but never confirmed counts against the quota until somebody removes it by hand.
+- **F3 Photos** (add from file or camera, shared gallery, delete): done (PR #22). The upload UI also cancels abandoned
+  uploads (PR #38). Captions, albums, and zoom remain open.
+- **F1 Space deletion:** the API is live (PR #26, migration `009`). The UI covers confirmed deletion, the pending
+  state, and HTTP `202` on the last member's departure (PRs #34 and #36).
 - **Landing page, still open:** logo and illustrations from the designer (the page uses a text wordmark so far).
   SEO beyond title and description: `hreflang` and canonical links, sitemap, `robots.txt`, Open Graph with a preview
   image and structured data. Most of these need a fixed base URL.
 - **F6 Map view, open requirement (Must):** Lastenheft F6 asks for a map view of both partners' locations, and the
   course brief asks for geo information. F6 is not fulfilled until the map exists. The map library (Leaflet or
   MapLibre) is still to be chosen.
-- **F8 Statistics, still open:** Lastenheft F8 asks for at least two chart types (both charts are bar charts so far),
-  categories over time (`categoriesByMonth` has the months) and the trend until the next meeting (needs data from the
-  backend, see B7).
+- **F8 Statistics, still open:** use `datesByMonth` as the line chart series and calculate cumulative totals in the
+  client. `categoriesByMonth` supplies the category history. B7 adds completed meeting days and the average gap
+  between meetings.
 
 ## Backend
 
-Findings from the first backend review, in the order we want to work through them.
-Status of the backend at review time: `npm test` and `npm run build` pass; API not yet tested against a real Supabase project.
-Update this file as items are done (delete the item or mark it `done` with the PR number).
+Review findings and follow-up work. Update each entry when its PR merges and record any hosted migration separately.
 
 ## P1: blocks real use
 
-### B1: Photo upload exceeds the Vercel request limit (F3)
-- **Problem:** `POST /api/photos` streams the file through Nitro with a 5 MiB limit. Vercel Functions reject request bodies above 4.5 MB (413), so typical phone photos fail in production.
-- **Fix:** let the browser upload directly to Supabase Storage with a signed upload URL (`createSignedUploadUrl`); Nitro only issues the URL and validates type and size beforehand. Compress and resize in the client before upload.
-- **Done when:** a 10 MB phone photo uploads on the deployed app and the file ends up under `<space_id>/<uuid>`.
+### B1: Signed photo uploads (F3)
 
-### B2: Categories are free text (F4, F8, F9)
-- **Problem:** "Kino", "kino" and "cinema" become three categories in the statistics, and category names cannot be translated.
-- **Fix:** fixed set of category keys (check constraint or lookup table); labels come from i18n (DE/EN/NL). Migration must map existing rows.
-- **Done when:** `dashboard()` groups by key and the API rejects unknown keys.
+- **Done** (PR #13). The API issues signed upload URLs and confirms objects after the browser uploads to the private
+  `gallery` bucket. The client compresses and resizes images (PR #22).
 
-### B3: No `photos` table (F3)
-- **Problem:** photos exist only as storage objects: no uploader, caption or taken-at date; "chronological" means upload time. No per-space storage quota, and the free tier has 1 GB total.
-- **Fix:** `photos(id, space_id, uploaded_by, storage_path, caption, taken_at, size_bytes, created_at)` with RLS like `dates`; list from the table, not from storage. Enforce a per-space quota on insert.
-- **Done when:** gallery sorts by `taken_at`, shows the uploader, and uploads over quota are rejected.
+### B2: Fixed date category keys (F4, F8, F9)
+
+- **Done** (PR #5, migration `003`). The API validates category keys and the dashboard groups by them. The migration
+  normalized legacy values.
+
+### B3: Photo metadata and per-space quota (F3)
+
+- **Done** (PR #13, migrations `005`–`006`). The gallery lists confirmed photo rows by upload time and enforces a
+  50 MiB quota per space. Captions and capture dates remain open.
+- **Done** (PR #35, migration `011`). The API cancels unconfirmed uploads and removes their files through Storage.
+  The demo project has migration `011` and the frontend uses the endpoint (PR #38).
+- **After the pitch:** add a cleanup job for never-confirmed files, including uploads that arrive after cancellation.
+  There is currently no scheduled sweep. After the signed upload hold expires, remaining files count against quota
+  at their stored size. Until a sweep exists, retry cancellation with the upload ID or remove the files through
+  space deletion. Future cleanup must use the Storage API after the hold expires and preserve confirmed photos.
+- **In review:** [photo reactions contract](https://github.com/ChargingCrystal/ONS/pull/39). Implement after approval.
 
 ## P2: lifecycle and robustness
 
-### B4: Missing lifecycle endpoints
-- Leave space, regenerate invite, delete own location, delete account.
-- Today, deleting one account leaves the other partner in a space with no invite, so they cannot pair again. Storage objects of deleted spaces stay behind.
-- Add a `profiles(user_id, display_name)` table so the UI can show the partner's name.
+### B4: Space, membership, and account lifecycle
+
+- **Done** (PR #10, migration `004`). Members can leave, rotate invites, remove their saved location, and update a
+  display name through the API.
+- **Done** (PR #26, migration `009`). Either member can delete the space, and the last member's departure also cleans
+  up the gallery via the Storage API. The demo project has migration `009`.
+- **Operator-managed deletion for the pitch:** see the [account deletion design](ACCOUNT_DELETION.md). Verify Storage
+  ownership transfer on a real stack before implementing self-service.
+- **Done** (PR #37, migration `012`). The API and database round coordinates to two decimal places. Migration `012`
+  is on Demo and rounds any existing locations with finer precision.
 
 ### B5: Error handling
-- `result()` collapses every error to "Request failed" and logs nothing. Log the original error server-side and return stable error codes (e.g. `invite_invalid`, `already_paired`, `no_space`) in the response body so the frontend can show proper messages.
-- Validate `:id` in `dates/[id]` routes with `z.uuid()` (photos already do).
-- Return a clear 403 for unpaired users on `POST /dates` and `PUT /location`.
+
+- **Done** (PR #2). The API returns stable error codes and validates UUIDs. The frontend maps the codes to translated
+  messages, including `space_deleting` (PR #34).
 
 ### B6: Health check and keep-alive
-- `/api/health` does not touch the database, so it is useless for monitoring.
-  Add a second check (or an option) that runs a trivial query.
-- Supabase Free pauses projects after about a week of low activity. Schedule a request that really hits the database (Vercel cron or GitHub Actions) if the app is meant to run after the course.
+
+- **Done** (PR #14, migration `007`). `/api/health` makes a database round trip. The daily keep-alive targets
+  the public deployment. Check the workflow after long periods of repository inactivity.
 
 ## P3: completeness and quality
 
 ### B7: Dashboard data for F8
-- Add the "trend until next meeting" series so that at least two chart types have meaningful data.
+
+- **Done** (PRs #27 and #29, migration `010`). The demo API returns distinct completed meeting days grouped by UTC
+  `meeting_at` and one average gap for the twelve-month window. Continue to use `datesByMonth` for the line chart.
 
 ### B8: Realtime (F10, specialization)
-- Add `dates` and `photos` to the `supabase_realtime` publication in a new migration; subscribe in the frontend.
 
-### B9: Test tooling and CI (do this first, the team works test-first)
-- Set up Vitest as the single runner for unit, component and database tests (`npm test`), with `@nuxt/test-utils` and
-  Vue Test Utils for the frontend. Port `tests/isolation.test.mjs` so there is one runner (PGlite should work under Vitest).
-- Set up Playwright for a few E2E flows (later).
-- Add a GitHub Actions workflow: `npm ci`, `npm test`, `npm run build` on every pull request, and require it via branch protection.
-- Pin existing untested behavior before refactoring: extract the geo math from `location.get.ts` into `server/utils/` with unit tests.
-- Extend tests: migration `002` (storage policies), a second-partner-reads-location case, `dashboard().nextMeeting`.
-- Update `Lastenheft_Ons.md` section 12 to match what is actually used.
+- **Done** (PR #15, migration `008`). Private broadcasts refresh dates, photos, locations, and space lifecycle.
+  The hosted Realtime isolation check covered a partner, an outsider, and a former partner. Space deletion sends
+  `space.changed` with reason `deleted`.
+- **Open:** decide whether to isolate `realtime.send` failures from writes. Broadcast errors currently roll back the
+  write that fired the trigger.
+
+### B9: Test tooling and CI
+
+- **Done** (PR #1). Vitest runs unit, component, and PGlite isolation tests. Geo calculations have unit tests.
+  The live Storage workflow also exercises space deletion on a disposable Supabase stack (PR #26).
+- **CI:** `Test and build` runs the full suite and the build for pull requests. Add push checks on `main`, then
+  require CI and enable automatic deletion of merged branches once `main` is green.
+- **Open:** add a small Playwright suite for authentication, pairing, creating a date, and uploading a photo.
+- **Open:** update `Lastenheft_Ons.md` section 12 after team agreement.
 
 ### B10: Readability
 - Add Prettier and an `.editorconfig`; reformat the dense one-liners (`package.json`, SQL, ternary chains) and add short comments.

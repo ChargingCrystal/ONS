@@ -67,11 +67,24 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `PUT /api/location` | Bearer | JSON numbers `lat` (`−90` to `90`) and `lon` (`−180` to `180`) | `200` with the saved location row. The API validates the original ranges, then rounds both inputs to two decimal places using `roundCoordinate` from `shared/location-precision.ts`. Migration `012` rounds existing locations and enforces the precision on direct database writes. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
 | `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, historical `categoriesByMonth`, twelve UTC `meetingDaysByMonth` counts, and nullable `averageDaysBetweenMeetings` | `unauthorized`, `internal` |
-| `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
+| `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. See the [proposed photo reactions contract](#proposed-photo-reactions-contract) for the next revision. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` while the space accepts uploads | `validation_failed`, `quota_exceeded`, `no_space`, `space_deleting`, `unauthorized`, `internal` |
 | `POST /api/photos/confirm` | Bearer | JSON `uploadId` from the reservation | `200` with the confirmed photo row. The uploader can retry using the same ID. | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/photos/uploads/:uploadId` | Bearer | UUID `uploadId` from the reservation | `204` after cancellation or when the caller cannot cancel that ID. Also available while space deletion is pending. | `validation_failed` for malformed UUIDs, `unauthorized`, `internal` |
 | `DELETE /api/photos/:name` | Bearer | UUID `name` from the gallery | `204` when a confirmed photo is removed | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
+
+### Proposed photo reactions contract
+
+The next revision adds a required `reactions` array to each item returned by `GET /api/photos`. An item could have `"reactions": [{"userId":"2a25f433-e77c-44ae-a120-b573c60840b0","reaction":"heart"}]` or `"reactions": []` if nobody reacted. The IDs match the members in `GET /api/space`. The client maps each reaction key to a symbol. A member can react once per confirmed photo in their own space, including during pending space deletion. Leaving the space removes the departing member's reactions there.
+
+| Proposed route | Auth | Request | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `PUT /api/photos/:name/reaction` | Bearer | Gallery UUID `name` and JSON `reaction` set to `heart`, `laugh`, `wow`, `sad`, or `thumbs_up` | `204` after setting or replacing the caller's reaction | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
+| `DELETE /api/photos/:name/reaction` | Bearer | Gallery UUID `name` | `204` after removing the caller's own reaction, including when a visible photo has no reaction from that caller | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
+
+An unpaired caller receives `403 no_space`. For paired callers, an unconfirmed, unknown, or foreign photo returns `404 not_found`. A malformed path or invalid `PUT` body returns `400 validation_failed`.
+
+The reaction table's trigger will emit the existing private `photos.changed` event with the same payload. Clients can refresh the gallery and merge the new `reactions` by photo name using their existing subscription.
 
 ### Database health and keep-alive
 

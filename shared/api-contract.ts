@@ -126,6 +126,17 @@ export const photosResponseSchema = z.array(z.object({
   uploadedBy: uuid.nullable(),
 }))
 
+/** Proposed gallery contract for photo reactions. */
+export const photoReactionKeySchema = z.enum(['heart', 'laugh', 'wow', 'sad', 'thumbs_up'])
+export const setPhotoReactionRequestSchema = z.strictObject({ reaction: photoReactionKeySchema })
+const photoReactionSchema = z.object({ userId: uuid, reaction: photoReactionKeySchema })
+const photoReactionsSchema = z.array(photoReactionSchema).max(2).refine(reactions => {
+  return new Set(reactions.map(reaction => reaction.userId)).size === reactions.length
+}, 'Each member can react once per photo')
+export const photosWithReactionsResponseSchema = z.array(photosResponseSchema.element.extend({
+  reactions: photoReactionsSchema,
+}))
+
 export type JoinSpaceRequest = z.input<typeof joinSpaceRequestSchema>
 export type CreateDateRequest = z.input<typeof createDateRequestSchema>
 export type UpdateDateRequest = z.input<typeof updateDateRequestSchema>
@@ -156,3 +167,6 @@ export type SavedLocationResponse = z.infer<typeof savedLocationResponseSchema>
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>
 export type DashboardWithMeetingHistoryResponse = z.infer<typeof dashboardWithMeetingHistoryResponseSchema>
 export type PhotosResponse = z.infer<typeof photosResponseSchema>
+export type PhotoReactionKey = z.infer<typeof photoReactionKeySchema>
+export type SetPhotoReactionRequest = z.input<typeof setPhotoReactionRequestSchema>
+export type PhotosWithReactionsResponse = z.infer<typeof photosWithReactionsResponseSchema>

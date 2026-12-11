@@ -65,6 +65,7 @@ beforeAll(async () => {
   router.post('/api/photos/upload-url', (await import('../server/api/photos/upload-url.post')).default)
   router.post('/api/photos/confirm', (await import('../server/api/photos/confirm.post')).default)
   router.use('/api/photos', (await import('../server/api/photos/index')).default)
+  router.delete('/api/photos/uploads/:uploadId', (await import('../server/api/photos/uploads/[uploadId].delete')).default)
   router.delete('/api/photos/:name', (await import('../server/api/photos/[name].delete')).default)
   server = createServer(h3.toNodeListener(h3.createApp().use(router))).listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -311,6 +312,46 @@ test('signs the reserved path and confirms stored photo metadata', async () => {
   const confirmed = await request('POST', '/photos/confirm', JSON.stringify({ uploadId: id }))
   expect(confirmed.status).toBe(200)
   expect(contract.photoResponseSchema.parse(await confirmed.json())).toEqual(stored)
+})
+
+test('rejects invalid photo upload cancellation IDs before contacting Supabase', async () => {
+  await expectError(await request('DELETE', '/photos/uploads/not-a-uuid'), 400, 'validation_failed')
+  expect(upstream).not.toHaveBeenCalled()
+})
+
+test('removes an unconfirmed file with the caller JWT and retries failed photo upload cancellation safely', async () => {
+  const path = `/photos/uploads/${id}`
+  for (const storageResponse of [Response.json({ message: secret }, { status: 500 }), Response.json([]), Response.json([])]) {
+    upstream.mockClear()
+    upstream.mockResolvedValueOnce(Response.json(id))
+    upstream.mockResolvedValueOnce(Response.json(photo.path))
+    upstream.mockResolvedValueOnce(storageResponse)
+    const response = await request('DELETE', path)
+    if (storageResponse.ok) {
+      expect(response.status).toBe(204)
+    } else {
+      await expectError(response, 500, 'internal')
+    }
+    expect(upstreamPaths()).toEqual([
+      '/rest/v1/rpc/my_space', '/rest/v1/rpc/cancel_photo_upload', '/storage/v1/object/gallery',
+    ])
+    expect(JSON.parse(String(upstream.mock.calls[1][1].body))).toEqual({ photo_upload_id: id })
+    const storageRequest = upstream.mock.calls[2][1]
+    expect(new Headers(storageRequest.headers).get('authorization')).toBe('Bearer test-token')
+    expect(JSON.parse(String(storageRequest.body)).prefixes).toEqual([photo.path])
+  }
+})
+
+test('returns 204 for an unavailable photo upload cancellation without deleting storage', async () => {
+  upstream.mockResolvedValueOnce(Response.json(null))
+  expect((await request('DELETE', `/photos/uploads/${id}`)).status).toBe(204)
+  expect(upstreamPaths()).toEqual(['/rest/v1/rpc/my_space'])
+
+  upstream.mockClear()
+  upstream.mockResolvedValueOnce(Response.json(id))
+  upstream.mockResolvedValueOnce(Response.json(null))
+  expect((await request('DELETE', `/photos/uploads/${id}`)).status).toBe(204)
+  expect(upstreamPaths()).toEqual(['/rest/v1/rpc/my_space', '/rest/v1/rpc/cancel_photo_upload'])
 })
 
 test('filters dates by a category key and returns the shared date shape', async () => {

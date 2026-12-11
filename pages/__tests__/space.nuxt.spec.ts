@@ -799,3 +799,23 @@ describe('other languages', () => {
     expect(page.get('h1').text()).toBe(heading)
   })
 })
+
+// The page used to ask every few seconds. Now the live channel and the return to the tab do it.
+describe('without polling', () => {
+  test('loads once when opened and then waits', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    backend.space = alone()
+    const page = await mountSuspended(SpacePage, { route: '/space', attachTo: document.body })
+    for (let round = 0; round < 5; round += 1) {
+      await flushPromises()
+    }
+    expect(page.text()).toContain(CODE)
+    const loads = backend.requests['GET /api/space'].mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    await flushPromises()
+
+    expect(backend.requests['GET /api/space']).toHaveBeenCalledTimes(loads)
+    vi.useRealTimers()
+  })
+})

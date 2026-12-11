@@ -7,6 +7,7 @@ import { aDate, dateId, fakeDatesApi } from '../../composables/__tests__/fake-da
 import { ANN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button, description, field } from '../../composables/__tests__/form-helpers'
 import { resetSpace } from '../../composables/__tests__/reset-space'
+import { useLiveStore } from '../../stores/live'
 import DatesPage from '../dates.vue'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
@@ -556,5 +557,39 @@ describe('loading more', () => {
     await shows(page, 'Der Server hat gerade ein Problem')
     expect(titles(page)).toHaveLength(50)
     expect(hasButton(page, 'Mehr laden')).toBe(true)
+  })
+})
+
+describe('live updates', () => {
+  test('show a date that the partner added, without a reload', async () => {
+    dates.seed([aDate(1, { title: 'Kino' })])
+    const page = await openWith('Kino')
+
+    dates.add(aDate(2, { title: 'Picknick' }))
+    await useLiveStore().dispatch('dates.changed')
+
+    await shows(page, 'Picknick')
+    expect(titles(page)).toContain('Kino')
+  })
+
+  test('are not listened to after the page was left', async () => {
+    dates.seed([aDate(1, { title: 'Kino' })])
+    const page = await openWith('Kino')
+    page.unmount()
+    dates.requests.list.mockClear()
+
+    await useLiveStore().dispatch('dates.changed')
+
+    expect(dates.requests.list).not.toHaveBeenCalled()
+  })
+
+  test('leave the other signals alone', async () => {
+    dates.seed([aDate(1, { title: 'Kino' })])
+    await openWith('Kino')
+    dates.requests.list.mockClear()
+
+    await useLiveStore().dispatch('photos.changed')
+
+    expect(dates.requests.list).not.toHaveBeenCalled()
   })
 })

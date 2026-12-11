@@ -9,6 +9,7 @@ import { aPhoto, fakePhotosApi, photoId } from '../../composables/__tests__/fake
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button } from '../../composables/__tests__/form-helpers'
 import { resetUpload } from '../../composables/__tests__/reset-upload'
+import { useLiveStore } from '../../stores/live'
 import PhotosPage from '../photos.vue'
 
 const fakes = vi.hoisted(() => ({
@@ -580,5 +581,61 @@ describe('while the space is being deleted', () => {
 
     expect(page.text()).not.toContain('wird gerade gelöscht')
     expect(button(page, CHOOSE).attributes('aria-disabled')).not.toBe('true')
+  })
+})
+
+describe('live updates', () => {
+  test('show a photo of the partner without a reload', async () => {
+    photos.seed(aPhoto(1))
+    const page = await open()
+    expect(images(page)).toHaveLength(1)
+
+    photos.seed(aPhoto(2), aPhoto(1))
+    await useLiveStore().dispatch('photos.changed')
+
+    await vi.waitFor(() => expect(images(page)).toHaveLength(2))
+  })
+
+  // The addresses change with every answer. Images whose address stays the same do not load again.
+  test('keep the images that are already shown', async () => {
+    photos.seed(aPhoto(1))
+    const page = await open()
+    const before = images(page)[0]!.attributes('src')
+
+    photos.seed(aPhoto(2), aPhoto(1))
+    await useLiveStore().dispatch('photos.changed')
+    await vi.waitFor(() => expect(images(page)).toHaveLength(2))
+
+    expect(images(page).map(image => image.attributes('src'))).toContain(before)
+  })
+
+  test('drop a photo that the partner deleted', async () => {
+    photos.seed(aPhoto(2), aPhoto(1))
+    const page = await open()
+    expect(images(page)).toHaveLength(2)
+
+    photos.seed(aPhoto(1))
+    await useLiveStore().dispatch('photos.changed')
+
+    await vi.waitFor(() => expect(images(page)).toHaveLength(1))
+  })
+
+  test('are not listened to after the page was left', async () => {
+    const page = await open()
+    page.unmount()
+    photos.requests.list.mockClear()
+
+    await useLiveStore().dispatch('photos.changed')
+
+    expect(photos.requests.list).not.toHaveBeenCalled()
+  })
+
+  test('leave the other signals alone', async () => {
+    await open()
+    photos.requests.list.mockClear()
+
+    await useLiveStore().dispatch('dates.changed')
+
+    expect(photos.requests.list).not.toHaveBeenCalled()
   })
 })

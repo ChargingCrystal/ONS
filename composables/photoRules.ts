@@ -1,3 +1,5 @@
+import type { PhotosResponse } from '../shared/api-contract'
+
 // Limits and calculations for photos (F3). The API and the storage bucket check again.
 // A test compares types and upload limit with shared/api-contract.ts.
 
@@ -31,4 +33,38 @@ export function fitWithin(width: number, height: number, edge: number) {
 export function formatUploadTime(moment: string, locale: string, timeZone?: string) {
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short', timeZone })
   return format.format(new Date(moment))
+}
+
+// The signed address of a photo works for five minutes. A live signal does not change the photos
+// that are already shown, so their addresses are kept (and the images are not loaded again) until
+// they are about to expire. The limit leaves time to load an image with the address.
+export const PHOTO_URL_KEEP_MS = 4 * 60 * 1000
+
+type ListedPhoto = PhotosResponse[number]
+
+// Merges a new list into the one on screen, by name. The result has the order of the new list, so
+// photos that are new appear and photos that are gone disappear. A photo keeps its old address if that
+// address arrived less than PHOTO_URL_KEEP_MS ago. "issuedAt" tells when the address of each photo arrived;
+// the new map tells it for the merged list. Neither of the given lists is changed.
+export function mergePhotos({ current, incoming, issuedAt, now }: {
+  current: ListedPhoto[]
+  incoming: ListedPhoto[]
+  issuedAt: Map<string, number>
+  now: number
+}) {
+  const shown = new Map(current.map(photo => [photo.name, photo]))
+  const nextIssuedAt = new Map<string, number>()
+
+  const photos = incoming.map((photo) => {
+    const old = shown.get(photo.name)
+    const arrived = issuedAt.get(photo.name)
+    if (old?.url && arrived !== undefined && now - arrived < PHOTO_URL_KEEP_MS) {
+      nextIssuedAt.set(photo.name, arrived)
+      return { ...photo, url: old.url }
+    }
+    nextIssuedAt.set(photo.name, now)
+    return photo
+  })
+
+  return { photos, issuedAt: nextIssuedAt }
 }

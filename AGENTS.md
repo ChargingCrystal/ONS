@@ -153,6 +153,10 @@ Rule 1 applies to everyone, including the frontend.
     `p-[13px]` in `pages/`, `components/` and `layouts/` (short exception list in the test).
     `assets/__tests__/contrast.spec.ts` checks the colour contrast of the tokens.
 - **Pinia** for session, space and shared UI state; data fetching lives in composables, not in components.
+- **Live updates** use Supabase Realtime, signals only: data still comes from `/api/*`. `useLiveUpdates()` in
+  `app.vue` owns the private channel `ons:user:<id>` (reach it only through `composables/useSupabaseRealtime.ts`).
+  A page says what a signal reloads with `useLiveRefresh({ 'dates.changed': refresh })`. Every load after a
+  (re)connect, and a rare fallback reload while the channel is down, come from the same listeners.
 - **Date categories** are fixed keys from `shared/date-categories.ts`; their labels come from i18n by key.
 - Auth: the Supabase client is provided as `useNuxtApp().$supabase` (client only, see `plugins/auth.client.ts`).
   Protect pages with route middleware, not with `v-if` in components.

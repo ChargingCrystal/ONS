@@ -4,6 +4,9 @@ const { t, localeProperties } = useI18n()
 // Sends people away from protected pages when their session ends.
 useLeaveWhenSignedOut()
 
+// Keeps the data current while somebody is signed in (Supabase Realtime, see composables/useLiveUpdates.ts).
+useLiveUpdates()
+
 // Keeps <html lang> in step with the active language (screen readers, browser translation).
 // SEO tags such as hreflang are left out until F10, because they need a fixed base URL.
 useHead({

@@ -22,8 +22,9 @@ const {
   refresh,
 } = useDates()
 
-// Shows the partner's changes to somebody who comes back to the tab.
+// Shows the partner's changes to somebody who comes back to the tab, and as soon as they happen.
 useRefreshOnReturn(refresh)
+useLiveRefresh({ 'dates.changed': refresh })
 
 const id = useId()
 const pageHeading = useTemplateRef<HTMLHeadingElement>('pageHeading')

@@ -800,22 +800,24 @@ describe('other languages', () => {
   })
 })
 
-// The page used to ask every few seconds. Now the live channel and the return to the tab do it.
+// The page used to ask every five seconds while it waited for a partner. Now the live channel
+// (app.vue) and the return to the tab do it. The test records the timers that the page sets.
 describe('without polling', () => {
-  test('loads once when opened and then waits', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  test('loads once when opened and sets no timer for a later request', async () => {
+    const delays: number[] = []
+    const realSetTimeout = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: () => void, delay?: number, ...args: unknown[]) => {
+      delays.push(Number(delay ?? 0))
+      return realSetTimeout(handler, delay, ...args)
+    }) as typeof setTimeout)
     backend.space = alone()
-    const page = await mountSuspended(SpacePage, { route: '/space', attachTo: document.body })
-    for (let round = 0; round < 5; round += 1) {
-      await flushPromises()
-    }
-    expect(page.text()).toContain(CODE)
-    const loads = backend.requests['GET /api/space'].mock.calls.length
 
-    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    const page = await openWith(CODE)
     await flushPromises()
 
-    expect(backend.requests['GET /api/space']).toHaveBeenCalledTimes(loads)
-    vi.useRealTimers()
+    expect(backend.requests['GET /api/space']).toHaveBeenCalledTimes(1)
+    // vi.waitFor uses a timer of one second. Polling used five seconds.
+    expect(delays.filter(delay => delay >= 2000)).toEqual([])
+    page.unmount()
   })
 })

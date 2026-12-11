@@ -304,8 +304,8 @@
       "retry": "Upload opnieuw proberen",
       "discard": "Upload weggooien",
       "leftover": {
-        "reservation": "Een nieuwe poging gebruikt de al gereserveerde ruimte. Als je de upload weggooit, blijft die ruimte ongeveer twee uur bezet.",
-        "file": "De foto staat misschien al in de opslag. Probeer het opnieuw: als je de upload weggooit, kan die opslagruimte blijvend bezet blijven."
+        "reservation": "Een nieuwe poging gebruikt de al gereserveerde ruimte. Als je de upload weggooit, wordt hij geannuleerd. De gereserveerde ruimte (5 MB) blijft echter nog tot ongeveer twee uur bezet.",
+        "file": "De foto staat misschien al in de opslag. Als je de upload weggooit, wordt hij geannuleerd en wordt een opgeslagen bestand verwijderd, zolang de verbinding werkt. De gereserveerde ruimte (5 MB) blijft nog tot ongeveer twee uur bezet."
       }
     },
     "delete": {

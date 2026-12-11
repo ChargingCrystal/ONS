@@ -61,9 +61,28 @@ export function usePhotoUpload() {
     }
   }
 
+  // Asks the API to close a reservation that will not be used, and to remove its file if it is stored.
+  // This is best effort: the answer does not matter, a failure is swallowed, and nobody waits for it.
+  // The hold of 5 MiB stays until it expires, and an address that was already issued can still
+  // store a file. Without the person who made the reservation there is no token, so nothing is sent.
+  function cancel(job: UploadJob) {
+    const reservation = job.reservation
+    if (!reservation || session.user?.id !== job.owner) {
+      return Promise.resolve()
+    }
+    const request = api(`/api/photos/uploads/${reservation.uploadId}`, { method: 'DELETE' })
+    return request.then(
+      () => undefined,
+      () => undefined,
+    )
+  }
+
+  // The old reservation is cancelled first. The returned promise never fails.
   function startOver(job: UploadJob) {
+    const cancelled = cancel(job)
     job.reservation = undefined
     job.sent = false
+    return cancelled
   }
 
   function finish(job: UploadJob) {
@@ -98,7 +117,8 @@ export function usePhotoUpload() {
     // The API cannot complete this reservation, so the next attempt needs a new one.
     if (failedStep === 'confirming' && (code === 'validation_failed' || code === 'not_found')) {
       messageKey = code === 'validation_failed' ? 'errors.photo.mismatch' : 'errors.photo.lost'
-      startOver(job)
+      // Nobody waits for the cancellation. The next attempt reserves a new place.
+      void startOver(job)
     }
     store.failure = { step: failedStep, messageKey }
   }
@@ -115,7 +135,7 @@ export function usePhotoUpload() {
           return
         }
         if (Date.now() - job.reservation.reservedAt > TOKEN_LIFETIME_MS) {
-          startOver(job)
+          await startOver(job)
         }
       }
       if (!wanted(job)) {
@@ -189,8 +209,13 @@ export function usePhotoUpload() {
 
   function discard() {
     if (!store.step) {
+      const job = store.job
       store.job = undefined
       store.failure = undefined
+      // The upload is gone for the person at once. The cancellation follows in the background.
+      if (job) {
+        void cancel(job)
+      }
     }
   }
 

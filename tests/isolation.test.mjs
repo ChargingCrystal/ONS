@@ -280,6 +280,85 @@ function deletePhotoObject(path) {
   return pg.query("delete from storage.objects where bucket_id = 'gallery' and name = $1", [path])
 }
 
+test('photo reactions replace one entry, refresh both partners and disappear when the author leaves', async () => {
+  await pairForRealtime()
+  const { uploadId } = await uploadAndConfirmPhoto(100)
+  await clearBroadcasts()
+
+  await pg.query('select set_photo_reaction($1, $2)', [uploadId, 'heart'])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.query('select set_photo_reaction($1, $2)', [uploadId, 'laugh'])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.query('select set_photo_reaction($1, $2)', [uploadId, 'laugh'])
+  await assertBroadcasts()
+  assert.deepEqual((await pg.query('select user_id, reaction from photo_reactions')).rows, [
+    { user_id: users[0].id, reaction: 'laugh' },
+  ])
+
+  await login(1)
+  await pg.query('select set_photo_reaction($1, $2)', [uploadId, 'wow'])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.query('select set_photo_reaction($1, null)', [uploadId])
+  await assertBroadcast('photos.changed', [0, 1])
+  await pg.query('select set_photo_reaction($1, null)', [uploadId])
+  await assertBroadcasts()
+  assert.deepEqual((await pg.query('select user_id, reaction from photo_reactions')).rows, [
+    { user_id: users[0].id, reaction: 'laugh' },
+  ])
+
+  await pg.query('select set_photo_reaction($1, $2)', [uploadId, 'sad'])
+  await clearBroadcasts()
+  await pg.query('select leave_space()')
+  await assertBroadcasts(
+    { event: 'photos.changed', recipients: [0] },
+    { event: 'space.changed', recipients: [0, 1], payload: { reason: 'left' } },
+  )
+  assert.deepEqual((await pg.query('select user_id from photo_reactions')).rows, [])
+  await assert.rejects(pg.query('select set_photo_reaction($1, $2)', [uploadId, 'heart']), { code: 'PT403' })
+  await login(0)
+  assert.deepEqual((await pg.query('select user_id from photo_reactions')).rows, [{ user_id: users[0].id }])
+})
+
+test('photo reaction RLS isolates spaces and limits authenticated writes to known keys and the caller', async () => {
+  await pairForRealtime()
+  const { uploadId } = await uploadAndConfirmPhoto(100)
+  const unconfirmed = await reservePhoto(100)
+  await assert.rejects(pg.query('select set_photo_reaction($1, $2)', [unconfirmed.uploadId, 'heart']), { code: 'PT404' })
+  await assert.rejects(pg.query('select set_photo_reaction($1, $2)', [uploadId, 'invalid']), { code: 'PT400' })
+  await assert.rejects(pg.query('insert into photo_reactions(photo_id, reaction) values ($1, $2)', [uploadId, 'invalid']), { code: '23514' })
+  await pg.query('insert into photo_reactions(photo_id, reaction) values ($1, $2)', [uploadId, 'heart'])
+  await assert.rejects(pg.query('insert into photo_reactions(photo_id, reaction) values ($1, $2)', [uploadId, 'wow']), { code: '23505' })
+
+  await login(1)
+  assert.deepEqual((await pg.query('select reaction from photo_reactions')).rows, [{ reaction: 'heart' }])
+  assert.deepEqual((await pg.query("update photo_reactions set reaction = 'sad' returning reaction")).rows, [])
+  assert.deepEqual((await pg.query('delete from photo_reactions returning reaction')).rows, [])
+  await assert.rejects(pg.query('insert into photo_reactions(photo_id, user_id, reaction) values ($1, $2, $3)', [uploadId, users[0].id, 'sad']), { code: '42501' })
+
+  await login(2)
+  assert.deepEqual((await pg.query('select reaction from photo_reactions')).rows, [])
+  await assert.rejects(pg.query('select set_photo_reaction($1, null)', [uploadId]), { code: 'PT404' })
+  await assert.rejects(pg.query('insert into photo_reactions(photo_id, reaction) values ($1, $2)', [uploadId, 'heart']), { code: '42501' })
+
+  await pg.exec('set role anon')
+  await assert.rejects(pg.query('select reaction from photo_reactions'), { code: '42501' })
+  await assert.rejects(pg.query('select set_photo_reaction($1, null)', [uploadId]), { code: '42501' })
+})
+
+test('photo reaction writes remain available while deletion is pending and cascade with their photo', async () => {
+  const spaceId = await createPhotoSpace()
+  const photo = await uploadAndConfirmPhoto(100)
+  await pg.query('select prepare_space_deletion($1)', [spaceId])
+  await pg.query('select set_photo_reaction($1, $2)', [photo.uploadId, 'thumbs_up'])
+  assert.deepEqual((await pg.query('select reaction from photo_reactions')).rows, [{ reaction: 'thumbs_up' }])
+  await pg.query('select set_photo_reaction($1, null)', [photo.uploadId])
+  await pg.query('select set_photo_reaction($1, $2)', [photo.uploadId, 'heart'])
+  await deletePhotoObject(photo.path)
+  await pg.query('select forget_photo($1)', [photo.uploadId])
+  await pg.exec('reset role')
+  assert.deepEqual((await pg.query('select reaction from photo_reactions')).rows, [])
+})
+
 test('photo upload cancellation is scoped to the uploader and prevents signing or confirming again', async () => {
   await pairForRealtime()
   const upload = await reservePhoto(100)

@@ -67,6 +67,8 @@ beforeAll(async () => {
   router.use('/api/photos', (await import('../server/api/photos/index')).default)
   router.delete('/api/photos/uploads/:uploadId', (await import('../server/api/photos/uploads/[uploadId].delete')).default)
   router.delete('/api/photos/:name', (await import('../server/api/photos/[name].delete')).default)
+  router.put('/api/photos/:name/reaction', (await import('../server/api/photos/[name]/reaction.put')).default)
+  router.delete('/api/photos/:name/reaction', (await import('../server/api/photos/[name]/reaction.delete')).default)
   server = createServer(h3.toNodeListener(h3.createApp().use(router))).listen(0, '127.0.0.1')
   await once(server, 'listening')
   origin = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
@@ -283,7 +285,7 @@ test.each([
     schema: contract.photosResponseSchema,
     upstreamData: [
       id,
-      [{ id, path: photo.path, mime: 'image/png', size: 10, uploaded_by: id, created_at: now }],
+      [{ id, path: photo.path, mime: 'image/png', size: 10, uploaded_by: id, created_at: now, photo_reactions: [] }],
       [{ path: photo.path, error: null, signedURL: '/object/sign/' + photo.fullPath + '?token=test' }],
     ],
   },
@@ -294,6 +296,59 @@ test.each([
   const response = await request(method, path, body === undefined ? undefined : JSON.stringify(body))
   expect(response.status).toBe(200)
   schema.parse(await response.json())
+})
+
+test('maps each gallery photo to its reactions and keeps an empty array for an unreacted photo', async () => {
+  const secondId = 'cee745e4-92ae-4cab-bbec-c71ee223a23a'
+  const secondPath = `${id}/${secondId}`
+  const stored = { mime: 'image/png', size: 10, uploaded_by: id, created_at: now }
+  upstream.mockResolvedValueOnce(Response.json(id))
+  upstream.mockResolvedValueOnce(Response.json([
+    { ...stored, id, path: photo.path, photo_reactions: [{ user_id: id, reaction: 'heart' }] },
+    { ...stored, id: secondId, path: secondPath, photo_reactions: [] },
+  ]))
+  upstream.mockResolvedValueOnce(Response.json([
+    { path: photo.path, error: null, signedURL: '/object/sign/' + photo.fullPath + '?token=test' },
+  ]))
+  const response = await request('GET', '/photos')
+  expect(response.status).toBe(200)
+  const photos = contract.photosWithReactionsResponseSchema.parse(await response.json())
+  expect(photos.map(({ name, reactions }) => ({ name, reactions }))).toEqual([
+    { name: id, reactions: [{ userId: id, reaction: 'heart' }] },
+    { name: secondId, reactions: [] },
+  ])
+  expect(photos[1]?.url).toBeNull()
+})
+
+test.each([
+  ['PUT', { reaction: 'heart' }, 'heart'],
+  ['DELETE', undefined, null],
+] as const)('uses the caller JWT for %s /photos/:name/reaction and returns 204', async (method, body, reaction) => {
+  upstream.mockResolvedValueOnce(Response.json(null))
+  const response = await request(method, `/photos/${id}/reaction`, body && JSON.stringify(body))
+  expect(response.status).toBe(204)
+  expect(upstreamPaths()).toEqual(['/rest/v1/rpc/set_photo_reaction'])
+  const options = upstream.mock.calls[0][1]
+  expect(new Headers(options.headers).get('authorization')).toBe('Bearer test-token')
+  expect(JSON.parse(String(options.body))).toEqual({ target_photo_id: id, reaction_key: reaction })
+})
+
+test.each([
+  ['PUT', 'missing', { reaction: 'heart' }],
+  ['PUT', id, { reaction: '❤️' }],
+  ['PUT', id, { reaction: 'heart', userId: id }],
+  ['DELETE', 'missing', undefined],
+] as const)('rejects invalid photo reaction requests on %s', async (method, photoId, body) => {
+  await expectError(await request(method, `/photos/${photoId}/reaction`, body && JSON.stringify(body)), 400, 'validation_failed')
+  expect(upstream).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['PT403', 403, 'no_space'],
+  ['PT404', 404, 'not_found'],
+] as const)('maps rejected photo reactions from Postgres %s to %s', async (pgCode, status, code) => {
+  postgresError(pgCode, status)
+  await expectError(await request('PUT', `/photos/${id}/reaction`, JSON.stringify({ reaction: 'laugh' })), status, code)
 })
 
 test('signs the reserved path and confirms stored photo metadata', async () => {

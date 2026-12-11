@@ -70,7 +70,7 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes its metadata and a five-minute signed URL when available. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` while the space accepts uploads | `validation_failed`, `quota_exceeded`, `no_space`, `space_deleting`, `unauthorized`, `internal` |
 | `POST /api/photos/confirm` | Bearer | JSON `uploadId` from the reservation | `200` with the confirmed photo row. The uploader can retry using the same ID. | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
-| `DELETE /api/photos/uploads/:uploadId` | Bearer | UUID `uploadId` from the reservation | `204` after canceling the caller's unconfirmed upload and cleaning up its file, or if there is no cancelable upload for that caller | `validation_failed`, `unauthorized`, `internal` |
+| `DELETE /api/photos/uploads/:uploadId` | Bearer | UUID `uploadId` from the reservation | `204` after cancellation or when the caller cannot cancel that ID. Also available while space deletion is pending. | `validation_failed` for malformed UUIDs, `unauthorized`, `internal` |
 | `DELETE /api/photos/:name` | Bearer | UUID `name` from the gallery | `204` when a confirmed photo is removed | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 
 ### Database health and keep-alive
@@ -175,13 +175,15 @@ For qualifying meetings on November 1, November 20, and December 8, the added fi
 
 3. Send `POST /api/photos/confirm` with `{"uploadId":"<reservation UUID>"}`. The server checks the stored MIME and byte count, then returns the registered photo. Retry confirmation with the same ID after an interrupted response. The gallery lists confirmed rows and may return a null URL when a file cannot be signed.
 
-The old binary `POST /api/photos` returns `405`. Both upload POSTs carry JSON so the image bypasses the Vercel Function request-body limit. A space has a **50 MiB** quota. An open, unconfirmed upload holds **5 MiB** through the signing window, the signed token's lifetime, and a 15-minute transfer grace period. Confirmation releases the hold and counts the stored file size. Deleting the file frees those bytes immediately. If a hold expires with an unconfirmed file still in Storage, that file counts toward the quota until it is removed. [Supabase signed upload URLs](https://supabase.com/docs/reference/javascript/storage-from-createsigneduploadurl)
+The old binary `POST /api/photos` returns `405`. Both upload POSTs carry JSON so the image bypasses the Vercel Function request-body limit. A space has a **50 MiB** quota. An open, unconfirmed upload holds **5 MiB** through the signing window, the signed token's lifetime, and a 15-minute transfer grace period. Confirmation releases the hold and counts the stored file size. Deleting a confirmed photo frees its stored bytes immediately. [Supabase signed upload URLs](https://supabase.com/docs/reference/javascript/storage-from-createsigneduploadurl)
 
 Apply migration `005` before serving this API version. Existing gallery objects with a compatible path, MIME, and size are backfilled. Objects without compatible metadata stay in Storage and count toward the quota.
 
-After migration `011`, cancel an unconfirmed upload with `DELETE /api/photos/uploads/:uploadId`. Cancellation closes the reservation for signing and confirmation. The API removes any unconfirmed gallery file at that path through Storage. Repeat the request if cleanup fails or a transfer that was already in flight finishes later.
+After migration `011`, cancel an unconfirmed upload with `DELETE /api/photos/uploads/:uploadId`. Cancellation closes the caller's reservation for signing and confirmation and removes its file through the Storage API if present. It still works while space deletion is pending. A well-formed ID for an unknown, foreign, or already-confirmed upload returns `204` and leaves Storage untouched. Confirmed photos use `DELETE /api/photos/:name`.
 
-Supabase checks signed uploads when issuing the URL. A previously issued URL can still upload until it expires, so a cancelled reservation retains its quota hold and its contribution to the space deletion's `retryAt` through the original hold deadline. [Supabase signed upload behavior](https://supabase.com/docs/guides/storage/uploads/faq)
+A previously issued signed URL can still upload after cancellation. A cancelled reservation keeps its **5 MiB** hold until the original deadline, and cancellation does not shorten the space deletion's `retryAt`. During the hold, any file at the reserved path is included in that hold. After expiry, the actual size of any remaining unconfirmed file counts toward the quota. [Supabase signed upload behavior](https://supabase.com/docs/guides/storage/uploads/faq)
+
+There is no scheduled sweep. A client with the upload ID can retry cancellation after a late transfer or Storage failure, and can cancel a never-confirmed upload even after the hold expires while still a member of its space. Deleting the space, including through the last member's departure, removes any remaining gallery files and reservations.
 
 ### Live updates
 

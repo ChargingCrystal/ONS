@@ -20,8 +20,13 @@ export function member(userId: string, displayName: string | null = null, slot: 
   return { user_id: userId, slot, display_name: displayName }
 }
 
-export function spaceOf(members: Member[], invite: string | null = null): SpaceResponse {
-  return { id: SPACE_ID, invite, members }
+// "deletion" is left out of the answer when it is not given, like an API without migration 009.
+export function spaceOf(
+  members: Member[],
+  invite: string | null = null,
+  deletion?: SpaceResponse['deletion'],
+): SpaceResponse {
+  return { id: SPACE_ID, invite, members, ...(deletion === undefined ? {} : { deletion }) }
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
@@ -41,6 +46,9 @@ export function fakeSpaceApi() {
   const backend = {
     // What GET /api/space answers. null means: no space (204).
     space: null as SpaceResponse | null,
+    // Set: existing uploads still protect the space, so a deletion answers 202 with this time
+    // and the space stays. Not set: a deletion is done at once (204).
+    pendingRetryAt: undefined as string | undefined,
     // One spy per route. It receives the request body.
     requests: {} as Record<Route, ReturnType<typeof vi.fn>>,
     // The next request to this route fails the way the API reports errors.
@@ -73,7 +81,8 @@ export function fakeSpaceApi() {
     removals.push(registerEndpoint(path, {
       method,
       handler: async (event) => {
-        const body = method === 'POST' || method === 'PUT' ? await readBody(event) : undefined
+        const hasBody = method === 'POST' || method === 'PUT' || method === 'DELETE'
+        const body = hasBody ? await readBody(event) : undefined
         spy(body)
         const failure = failures.get(route)?.shift()
         if (failure) {
@@ -106,7 +115,26 @@ export function fakeSpaceApi() {
     return { invite: NEW_CODE }
   })
 
+  // Deletes the space, or only marks it as pending while uploads can still arrive.
+  function deleteSpace(event: H3Event) {
+    const space = backend.space
+    if (space && backend.pendingRetryAt) {
+      space.deletion = { retryAt: backend.pendingRetryAt }
+      setResponseStatus(event, 202)
+      return { spaceId: space.id, retryAt: backend.pendingRetryAt }
+    }
+    backend.space = null
+    return noContent(event)
+  }
+
+  on('DELETE /api/space', event => deleteSpace(event))
+
   on('DELETE /api/space/membership', (event) => {
+    const space = backend.space
+    // The last member, or anybody during a pending deletion, starts the same cleanup.
+    if (space && (space.members.length === 1 || space.deletion)) {
+      return deleteSpace(event)
+    }
     backend.space = null
     return noContent(event)
   })

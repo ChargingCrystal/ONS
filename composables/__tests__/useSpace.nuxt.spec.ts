@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useSessionStore } from '../../stores/session'
 import { useSpace } from '../useSpace'
 import { createFakeAuth } from './fake-auth'
-import { ANN, BEN, CODE, NEW_CODE, fakeSpaceApi, member, spaceOf } from './fake-space-api'
+import { ANN, BEN, CODE, NEW_CODE, SPACE_ID, fakeSpaceApi, member, spaceOf } from './fake-space-api'
 import { resetSpace } from './reset-space'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
@@ -385,5 +385,174 @@ describe('leaving a space', () => {
     await expect(space.checkBeforeLeaving()).resolves.toBe(false)
 
     expect(space.state.value).toEqual({ status: 'none' })
+  })
+})
+
+const RETRY_AT = '2026-12-12T14:30:00.000Z'
+
+describe('a pending deletion', () => {
+  test('is not there for an active space', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], CODE, null)
+    const space = await loaded()
+
+    expect(space.deletionPending.value).toBe(false)
+    expect(space.retryAt.value).toBeNull()
+  })
+
+  // An API without migration 009 does not send the field at all.
+  test('is not assumed when the API does not mention it', async () => {
+    backend.space = paired()
+    const space = await loaded()
+
+    expect(space.deletionPending.value).toBe(false)
+  })
+
+  test('is known with the time of the next try', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: RETRY_AT })
+    const space = await loaded()
+
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.retryAt.value).toBe(RETRY_AT)
+    expect(space.state.value.status).toBe('waiting')
+  })
+
+  test('can be retried at once when the waiting time is over', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: null })
+    const space = await loaded()
+
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.retryAt.value).toBeNull()
+  })
+
+  test('is forgotten with the space', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: RETRY_AT })
+    const space = await loaded()
+    backend.space = null
+
+    await space.refresh()
+
+    expect(space.deletionPending.value).toBe(false)
+    expect(space.spaceId.value).toBeUndefined()
+  })
+})
+
+describe('deleting the space', () => {
+  test('sends the id of the space that was confirmed, and forgets the space when it is gone', async () => {
+    backend.space = paired()
+    const space = await loaded()
+
+    await expect(space.deleteSpace(space.spaceId.value!)).resolves.toEqual({ ok: true })
+
+    expect(backend.requests['DELETE /api/space']).toHaveBeenCalledWith({ spaceId: SPACE_ID })
+    expect(space.state.value).toEqual({ status: 'none' })
+    expect(space.notice.value).toEqual({ messageKey: 'space.notice.deleted', tone: 'info' })
+  })
+
+  test('keeps the space and remembers the pending deletion on 202', async () => {
+    backend.space = paired()
+    backend.pendingRetryAt = RETRY_AT
+    const space = await loaded()
+
+    await expect(space.deleteSpace(SPACE_ID)).resolves.toEqual({ ok: true })
+
+    expect(space.state.value.status).toBe('paired')
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.retryAt.value).toBe(RETRY_AT)
+    expect(space.notice.value).toEqual({ messageKey: 'space.notice.deletionScheduled', tone: 'info' })
+  })
+
+  // The 202 already says that the deletion is pending. Reloading only confirms it.
+  test('shows the pending deletion even when the reload afterwards fails', async () => {
+    backend.space = paired()
+    backend.pendingRetryAt = RETRY_AT
+    const space = await loaded()
+    backend.failLoading()
+
+    await expect(space.deleteSpace(SPACE_ID)).resolves.toEqual({ ok: true })
+
+    expect(space.state.value.status).toBe('paired')
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.retryAt.value).toBe(RETRY_AT)
+  })
+
+  test('stays and says why when deleting fails', async () => {
+    backend.space = paired()
+    const space = await loaded()
+    backend.failOnce('DELETE /api/space', 500, 'internal')
+
+    await expect(space.deleteSpace(SPACE_ID)).resolves.toEqual({ ok: false })
+
+    expect(space.state.value.status).toBe('paired')
+    expect(space.deletionPending.value).toBe(false)
+    expect(space.notice.value).toEqual({ messageKey: 'errors.api.internal', tone: 'error' })
+  })
+
+  test('retries with the id of the pending space and finishes on 204', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: RETRY_AT })
+    const space = await loaded()
+
+    await expect(space.retryDeletion()).resolves.toEqual({ ok: true })
+
+    expect(backend.requests['DELETE /api/space']).toHaveBeenCalledWith({ spaceId: SPACE_ID })
+    expect(space.state.value).toEqual({ status: 'none' })
+    expect(space.notice.value).toEqual({ messageKey: 'space.notice.deleted', tone: 'info' })
+  })
+
+  test('takes the new time when a retry is still pending', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: RETRY_AT })
+    backend.pendingRetryAt = '2026-12-12T15:45:00.000Z'
+    const space = await loaded()
+
+    await space.retryDeletion()
+
+    expect(space.state.value.status).toBe('waiting')
+    expect(space.retryAt.value).toBe('2026-12-12T15:45:00.000Z')
+  })
+
+  test('has nothing to retry without a space', async () => {
+    const space = await loaded()
+
+    await expect(space.retryDeletion()).resolves.toEqual({ ok: false })
+
+    expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
+  })
+})
+
+describe('leaving while the cleanup has to wait', () => {
+  test('is not treated as having left', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], CODE)
+    backend.pendingRetryAt = RETRY_AT
+    const space = await loaded()
+
+    await expect(space.leave()).resolves.toEqual({ ok: true })
+
+    expect(space.state.value.status).toBe('waiting')
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.retryAt.value).toBe(RETRY_AT)
+    expect(space.notice.value).toEqual({ messageKey: 'space.notice.deletionScheduled', tone: 'info' })
+  })
+
+  test('is complete for the last person when nothing has to wait', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], CODE)
+    const space = await loaded()
+
+    await space.leave()
+
+    expect(space.state.value).toEqual({ status: 'none' })
+    expect(space.notice.value).toEqual({ messageKey: 'space.notice.left', tone: 'info' })
+  })
+})
+
+describe('inviting during a pending deletion', () => {
+  test('reloads, so that the deletion becomes visible, and explains it', async () => {
+    backend.space = spaceOf([member(ANN, 'Ann')], CODE)
+    const space = await loaded()
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: RETRY_AT })
+    backend.failOnce('POST /api/space/invite', 409, 'space_deleting')
+
+    await expect(space.renewInvite()).resolves.toEqual({ ok: false })
+
+    expect(space.deletionPending.value).toBe(true)
+    expect(space.notice.value).toEqual({ messageKey: 'errors.api.spaceDeleting', tone: 'error' })
   })
 })

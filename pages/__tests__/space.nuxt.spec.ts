@@ -2,9 +2,10 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createFakeAuth } from '../../composables/__tests__/fake-auth'
-import { ANN, BEN, CODE, NEW_CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
+import { ANN, BEN, CODE, NEW_CODE, SPACE_ID, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button, description, field } from '../../composables/__tests__/form-helpers'
 import { resetSpace } from '../../composables/__tests__/reset-space'
+import { formatRetryTime } from '../../composables/spaceRules'
 import SpacePage from '../space.vue'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
@@ -49,6 +50,7 @@ async function openWith(text: string) {
   return page
 }
 
+const inOneHour = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const alertText = (page: Page) => page.find('[role="alert"]').text()
 const dialog = (page: Page) => page.get('dialog').element as HTMLDialogElement
 const hasField = (page: Page, label: string) => page.findAll('label').some(candidate => candidate.text() === label)
@@ -349,8 +351,47 @@ describe('leaving', () => {
 
     const question = page.get('dialog').text()
     expect(question).toContain('Du bist allein in diesem Bereich.')
-    expect(question).toContain('auch du nicht')
+    expect(question).toContain('endgültig gelöscht')
+    expect(question).not.toContain('Gelöscht werden sie nicht')
     expect(question).not.toContain('wer ihm später beitritt')
+  })
+
+  test('warns two members that leaving during a pending deletion finishes it', async () => {
+    backend.space = spaceOf([member(BEN, 'Ben', 1), member(ANN, 'Ann', 2)], null, { retryAt: inOneHour() })
+    const page = await openWith('Löschung vorgemerkt')
+
+    await askToLeave(page)
+
+    const question = page.get('dialog').text()
+    expect(question).toContain('Dieser Bereich wird gerade gelöscht.')
+    expect(question).toContain('endgültig gelöscht')
+    expect(question).not.toContain('Gelöscht werden sie nicht')
+  })
+
+  // Waiting for uploads means that the person is still in the space.
+  test('does not say that the last person has left while the cleanup waits', async () => {
+    backend.space = alone()
+    backend.pendingRetryAt = inOneHour()
+    const page = await openWith(CODE)
+    await askToLeave(page)
+
+    await button(page, 'Ja, verlassen').trigger('click')
+
+    await shows(page, 'Löschung vorgemerkt')
+    expect(page.text()).not.toContain('Du hast den Bereich verlassen.')
+    expect(page.text()).toContain('Noch fehlt die zweite Person.')
+    expect(backend.requests['DELETE /api/space/membership']).toHaveBeenCalledTimes(1)
+  })
+
+  test('says that the last person has left when nothing has to wait', async () => {
+    backend.space = alone()
+    const page = await openWith(CODE)
+    await askToLeave(page)
+
+    await button(page, 'Ja, verlassen').trigger('click')
+
+    await shows(page, 'Du hast den Bereich verlassen.')
+    expect(hasButton(page, 'Bereich erstellen')).toBe(true)
   })
 
   test('looks again before asking, so that the warning is current', async () => {
@@ -416,6 +457,259 @@ describe('leaving', () => {
   })
 })
 
+describe('deleting the space', () => {
+  const CHECKBOX = 'Ich verstehe, dass alles gelöscht wird und sich nicht wiederherstellen lässt.'
+
+  async function askToDelete(page: Page) {
+    await button(page, 'Bereich löschen').trigger('click')
+    await vi.waitFor(() => expect(dialog(page).open).toBe(true))
+  }
+
+  async function confirmDeletion(page: Page) {
+    await askToDelete(page)
+    await field(page, CHECKBOX).setValue(true)
+    await button(page, 'Endgültig löschen').trigger('click')
+  }
+
+  test.each([
+    ['a pair', () => paired(), 'Ihr seid verbunden.'],
+    ['a person alone', () => alone(), CODE],
+  ])('is offered to %s', async (_who, build, text) => {
+    backend.space = build()
+    const page = await openWith(text)
+
+    expect(hasButton(page, 'Bereich löschen')).toBe(true)
+  })
+
+  test('is not offered without a space', async () => {
+    const page = await openWith('Neuen Bereich erstellen')
+
+    expect(hasButton(page, 'Bereich löschen')).toBe(false)
+  })
+
+  test('names what is lost before anything is sent', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+
+    await askToDelete(page)
+
+    const question = page.get('dialog').text()
+    expect(question).toContain('Dates, Fotos und gespeicherten Standorten')
+    expect(question).toContain('für euch beide')
+    expect(question).toContain('nicht rückgängig')
+    expect(question).toContain('zwei Stunden')
+    expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
+  })
+
+  // aria-disabled instead of disabled, so that the keyboard focus stays on the button.
+  test('keeps the red button inactive until the box is ticked', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+    await askToDelete(page)
+    expect(button(page, 'Endgültig löschen').attributes('aria-disabled')).toBe('true')
+
+    await button(page, 'Endgültig löschen').trigger('click')
+    await flushPromises()
+
+    expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
+    expect(dialog(page).open).toBe(true)
+
+    await field(page, CHECKBOX).setValue(true)
+
+    expect(button(page, 'Endgültig löschen').attributes('aria-disabled')).not.toBe('true')
+  })
+
+  test('puts the focus on the harmless choice first', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+
+    await askToDelete(page)
+
+    await vi.waitFor(() => expect(document.activeElement).toBe(button(page, 'Abbrechen').element))
+  })
+
+  test('does nothing when the person cancels, and returns the focus', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+    await askToDelete(page)
+    await field(page, CHECKBOX).setValue(true)
+
+    await button(page, 'Abbrechen').trigger('click')
+    await flushPromises()
+
+    expect(dialog(page).open).toBe(false)
+    expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(button(page, 'Bereich löschen').element)
+  })
+
+  test('asks again from the start the next time', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+    await askToDelete(page)
+    await field(page, CHECKBOX).setValue(true)
+    await button(page, 'Abbrechen').trigger('click')
+    await flushPromises()
+
+    await askToDelete(page)
+
+    expect((field(page, CHECKBOX).element as HTMLInputElement).checked).toBe(false)
+    expect(button(page, 'Endgültig löschen').attributes('aria-disabled')).toBe('true')
+  })
+
+  test('deletes after the confirmation, says so and moves to the heading', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+
+    await confirmDeletion(page)
+
+    await shows(page, 'Der Bereich wurde gelöscht.')
+    expect(hasButton(page, 'Bereich erstellen')).toBe(true)
+    expect(page.text()).not.toContain('Ben')
+    expect(backend.requests['DELETE /api/space']).toHaveBeenCalledWith({ spaceId: SPACE_ID })
+    await vi.waitFor(() => expect(document.activeElement).toBe(page.get('h1').element))
+  })
+
+  test('stays and says why when deleting fails', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+    backend.failOnce('DELETE /api/space', 500, 'internal')
+
+    await confirmDeletion(page)
+
+    await shows(page, 'Der Server hat gerade ein Problem')
+    expect(dialog(page).open).toBe(false)
+    expect(page.text()).toContain('Ihr seid verbunden.')
+    expect(hasButton(page, 'Bereich löschen')).toBe(true)
+  })
+
+  test('shows a deletion that has to wait, and does not call it done', async () => {
+    backend.space = paired()
+    backend.pendingRetryAt = '2026-12-12T14:30:00.000Z'
+    const page = await openWith('Ihr seid verbunden.')
+
+    await confirmDeletion(page)
+
+    await shows(page, 'Löschung vorgemerkt')
+    expect(page.text()).toContain('Ihr seid verbunden.')
+    expect(page.text()).toContain(formatRetryTime('2026-12-12T14:30:00.000Z', 'de-DE'))
+    expect(page.text()).not.toContain('Der Bereich wurde gelöscht.')
+    expect(hasButton(page, 'Bereich löschen')).toBe(false)
+  })
+
+  test('is busy while the request runs and ignores a second press', async () => {
+    backend.space = paired()
+    const page = await openWith('Ihr seid verbunden.')
+    await askToDelete(page)
+    await field(page, CHECKBOX).setValue(true)
+    const release = backend.holdNext('DELETE /api/space')
+
+    await button(page, 'Endgültig löschen').trigger('click')
+
+    expect(button(page, 'Endgültig löschen').attributes('aria-disabled')).toBe('true')
+    expect(button(page, 'Endgültig löschen').attributes('disabled')).toBeUndefined()
+    await button(page, 'Endgültig löschen').trigger('click')
+    release()
+    await flushPromises()
+    expect(backend.requests['DELETE /api/space']).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a pending deletion', () => {
+  const RETRY_AT = '2026-12-12T14:30:00.000Z'
+  const waitingToDelete = (retryAt: string | null) => spaceOf([member(ANN, 'Ann')], null, { retryAt })
+
+  test('is shown to a member who did not start it, with the time of the next try', async () => {
+    backend.space = spaceOf([member(BEN, 'Ben', 1), member(ANN, 'Ann', 2)], null, { retryAt: RETRY_AT })
+    const page = await openWith('Löschung vorgemerkt')
+
+    expect(page.text()).toContain(formatRetryTime(RETRY_AT, 'de-DE'))
+    expect(page.text()).toContain('Einladen und Foto-Uploads sind')
+    expect(page.text()).toContain('Dates könnt ihr weiter ansehen und bearbeiten')
+    expect(hasButton(page, 'Bereich löschen')).toBe(false)
+  })
+
+  test('cannot be retried before the time has come', async () => {
+    backend.space = waitingToDelete(inOneHour())
+    const page = await openWith('Löschung vorgemerkt')
+
+    expect(button(page, 'Erneut versuchen').attributes('aria-disabled')).toBe('true')
+    await button(page, 'Erneut versuchen').trigger('click')
+    await flushPromises()
+
+    expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
+  })
+
+  test('can be retried as soon as the time has come', async () => {
+    backend.space = waitingToDelete(new Date(Date.now() + 400).toISOString())
+    const page = await openWith('Löschung vorgemerkt')
+    expect(button(page, 'Erneut versuchen').attributes('aria-disabled')).toBe('true')
+
+    await vi.waitFor(() => expect(button(page, 'Erneut versuchen').attributes('aria-disabled')).not.toBe('true'))
+  })
+
+  test('can be retried at once when there is no waiting time left', async () => {
+    backend.space = waitingToDelete(null)
+    const page = await openWith('Löschung vorgemerkt')
+
+    expect(button(page, 'Erneut versuchen').attributes('aria-disabled')).not.toBe('true')
+    expect(page.text()).toContain('jetzt')
+  })
+
+  test('is finished by the retry with the id of the space', async () => {
+    backend.space = waitingToDelete(null)
+    const page = await openWith('Löschung vorgemerkt')
+
+    await button(page, 'Erneut versuchen').trigger('click')
+
+    await shows(page, 'Der Bereich wurde gelöscht.')
+    expect(backend.requests['DELETE /api/space']).toHaveBeenCalledWith({ spaceId: SPACE_ID })
+    expect(hasButton(page, 'Bereich erstellen')).toBe(true)
+  })
+
+  test('shows the new time when the retry has to wait again', async () => {
+    backend.space = waitingToDelete(null)
+    backend.pendingRetryAt = '2026-12-12T16:45:00.000Z'
+    const page = await openWith('Löschung vorgemerkt')
+
+    await button(page, 'Erneut versuchen').trigger('click')
+
+    await shows(page, formatRetryTime('2026-12-12T16:45:00.000Z', 'de-DE'))
+    expect(page.text()).not.toContain('Der Bereich wurde gelöscht.')
+  })
+
+  test('turns off the invite and says why', async () => {
+    backend.space = waitingToDelete(inOneHour())
+    const page = await openWith('Löschung vorgemerkt')
+
+    expect(page.text()).toContain('Einladen ist vorübergehend nicht möglich')
+    expect(button(page, 'Code erzeugen').attributes('aria-disabled')).toBe('true')
+    await button(page, 'Code erzeugen').trigger('click')
+    await flushPromises()
+
+    expect(backend.requests['POST /api/space/invite']).not.toHaveBeenCalled()
+  })
+
+  test('is learned from a refused invite, which explains the refusal', async () => {
+    backend.space = alone()
+    const page = await openWith(CODE)
+    backend.space = waitingToDelete(RETRY_AT)
+    backend.failOnce('POST /api/space/invite', 409, 'space_deleting')
+
+    await button(page, 'Neuen Code erzeugen').trigger('click')
+
+    await shows(page, 'Löschung vorgemerkt')
+    expect(alertText(page)).toContain('wird gerade gelöscht')
+  })
+
+  test('keeps the other things on the page working', async () => {
+    backend.space = waitingToDelete(inOneHour())
+    const page = await openWith('Löschung vorgemerkt')
+
+    expect(hasButton(page, 'Name ändern')).toBe(true)
+    expect(button(page, 'Bereich verlassen').attributes('aria-disabled')).not.toBe('true')
+  })
+})
+
 describe('keyboard focus', () => {
   // On Escape the browser closes the dialog by itself, without any button.
   test('returns to "leave" when the browser closes the dialog', async () => {
@@ -467,6 +761,24 @@ describe('keyboard focus', () => {
     release()
     await flushPromises()
     expect(sent()).toBe(before + 1)
+  })
+})
+
+describe('the deletion in other languages', () => {
+  test.each([
+    ['en', 'Delete space', 'Deletion scheduled'],
+    ['nl', 'Ruimte verwijderen', 'Verwijdering gepland'],
+  ] as const)('is offered and announced in %s', async (locale, offer, pending) => {
+    await useNuxtApp().$i18n.setLocale(locale)
+    backend.space = paired()
+    const page = await open(`/${locale}/space`)
+    await vi.waitFor(() => expect(hasButton(page, offer)).toBe(true))
+    page.unmount()
+
+    backend.space = spaceOf([member(ANN, 'Ann')], null, { retryAt: inOneHour() })
+    const other = await open(`/${locale}/space`)
+
+    await shows(other, pending)
   })
 })
 

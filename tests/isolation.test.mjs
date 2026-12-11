@@ -332,8 +332,13 @@ test('photo upload cancellation keeps the expiry of a possibly issued link for d
 test.each(['cancelled', 'never confirmed'])('counts stored bytes after a %s photo hold expires', async state => {
   await createPhotoSpace()
   const upload = await reservePhoto(100)
-  if (state === 'cancelled') await pg.query('select cancel_photo_upload($1)', [upload.uploadId])
+  if (state === 'cancelled') {
+    await pg.query('select cancel_photo_upload($1)', [upload.uploadId])
+    // Supabase's signed upload endpoint can finish a previously authorized transfer after cancellation.
+    await pg.exec('reset role')
+  }
   await storePhoto(upload.path, 100)
+  await pg.exec('set role authenticated')
   for (let index = 0; index < 9; index++) {
     await reservePhoto(1)
   }

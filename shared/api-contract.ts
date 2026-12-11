@@ -103,16 +103,14 @@ export const dashboardResponseSchema = z.object({
   nextMeeting: dateResponseSchema.nullable(),
   categoriesByMonth: z.array(monthTotalSchema.extend({ category: dateCategorySchema })),
   datesByMonth: z.array(monthTotalSchema).length(12),
-})
-
-/** B7 response contract for the dashboard meeting history. */
-export const dashboardWithMeetingHistoryResponseSchema = dashboardResponseSchema.extend({
   meetingDaysByMonth: z.array(z.object({
     month: utcMonth,
     meetingDays: z.number().int().nonnegative(),
   })).length(12),
   averageDaysBetweenMeetings: z.number().min(1).nullable(),
 })
+
+export const dashboardWithMeetingHistoryResponseSchema = dashboardResponseSchema
 
 export const photosResponseSchema = z.array(z.object({
   name: uuid,

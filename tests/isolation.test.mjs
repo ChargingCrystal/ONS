@@ -669,6 +669,8 @@ test('dashboard fills all twelve months when the space is empty', async () => {
   await pg.query('select create_space()')
   const { dashboard } = (await pg.query('select dashboard()')).rows[0]
   assert.deepEqual(dashboard.datesByMonth, expectedUtcMonths(dashboard.serverTime).map(month => ({ month, total: 0 })))
+  assert.deepEqual(dashboard.meetingDaysByMonth, expectedUtcMonths(dashboard.serverTime).map(month => ({ month, meetingDays: 0 })))
+  assert.equal(dashboard.averageDaysBetweenMeetings, null)
   assert.deepEqual(dashboard.categoriesByMonth, [])
   assert.equal(dashboard.nextMeeting, null)
 })
@@ -709,6 +711,68 @@ test('dashboard uses UTC month boundaries and excludes other spaces and dates ou
     { month: months[11], category: 'walk', total: 1 },
   ])
   assert.equal(dashboard.categoriesByMonth.reduce((total, row) => total + row.total, 0), 6)
+  await pg.exec('commit')
+})
+
+test('dashboard counts distinct completed UTC meeting days and averages gaps across months for both partners', async () => {
+  await pairForRealtime()
+  await pg.exec("set time zone 'Pacific/Kiritimati'; begin")
+  await pg.query(`
+    with bounds as (
+      select now() as server_time, date_trunc('month', now() at time zone 'UTC') as current_month
+    )
+    insert into public.dates (title, category, status, meeting_at)
+    select seed.title, 'walk', seed.status, seed.meeting_time at time zone 'UTC'
+    from bounds cross join lateral (values
+      ('Earlier month', 'done', current_month - interval '1 month 1 day'),
+      ('One meeting day', 'done', current_month - interval '1 month'),
+      ('Same UTC day', 'done', current_month - interval '1 month' + interval '23 hours'),
+      ('Six days later', 'done', current_month - interval '1 month' + interval '6 days'),
+      ('Planned in the past', 'planned', current_month - interval '1 month' + interval '2 days'),
+      ('Missing timestamp', 'done', null),
+      ('Future', 'done', (server_time at time zone 'UTC') + interval '1 second'),
+      ('Before the window', 'done', current_month - interval '11 months 1 microsecond')
+    ) as seed(title, status, meeting_time)
+  `)
+  await login(2)
+  await pg.query(`
+    insert into public.dates (title, category, status, meeting_at)
+    values ('Foreign meeting', 'walk', 'done', (date_trunc('month', now() at time zone 'UTC')
+      - interval '1 month' + interval '3 days') at time zone 'UTC')
+  `)
+
+  for (const index of [0, 1]) {
+    await login(index)
+    const { dashboard } = (await pg.query('select dashboard()')).rows[0]
+    assert.deepEqual(dashboard.meetingDaysByMonth, expectedUtcMonths(dashboard.serverTime).map((month, monthIndex) => ({
+      month,
+      meetingDays: monthIndex === 9 ? 1 : monthIndex === 10 ? 2 : 0,
+    })))
+    assert.equal(dashboard.averageDaysBetweenMeetings, 3.5)
+  }
+  await login(2)
+  const { dashboard } = (await pg.query('select dashboard()')).rows[0]
+  assert.equal(dashboard.meetingDaysByMonth.reduce((total, row) => total + row.meetingDays, 0), 1)
+  assert.equal(dashboard.averageDaysBetweenMeetings, null)
+  await pg.exec('commit')
+})
+
+test('dashboard includes the first day of its UTC window and leaves the average null for one meeting day', async () => {
+  await migrate()
+  await login(0)
+  await pg.query('select create_space()')
+  await pg.exec('begin')
+  await pg.query(`
+    insert into public.dates (title, category, status, meeting_at)
+    values ('First day', 'walk', 'done', (date_trunc('month', now() at time zone 'UTC')
+      - interval '11 months') at time zone 'UTC')
+  `)
+  const { dashboard } = (await pg.query('select dashboard()')).rows[0]
+  assert.deepEqual(dashboard.meetingDaysByMonth[0], {
+    month: expectedUtcMonths(dashboard.serverTime)[0],
+    meetingDays: 1,
+  })
+  assert.equal(dashboard.averageDaysBetweenMeetings, null)
   await pg.exec('commit')
 })
 

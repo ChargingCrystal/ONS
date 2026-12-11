@@ -69,13 +69,13 @@ beforeEach(async () => {
   users = (await pg.query('select id from auth.users order by id')).rows
 }, 15_000)
 
-async function migrate(seedLegacyRows) {
+async function migrate(seedLegacyRows, seedAfterFile = '002_private_gallery.sql') {
   const migrationFiles = (await readdir(migrations))
     .filter(name => /^\d+_.+\.sql$/.test(name))
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
   for (const filename of migrationFiles) {
     await pg.exec(await readFile(new URL(filename, migrations), 'utf8'))
-    if (filename === '002_private_gallery.sql' && seedLegacyRows) {
+    if (filename === seedAfterFile && seedLegacyRows) {
       await seedLegacyRows()
     }
   }
@@ -852,6 +852,25 @@ test('the anonymous health probe can run without access to private data or other
   assert.deepEqual((await pg.query('select public.database_health()')).rows, [{ database_health: true }])
   await assert.rejects(pg.query('select * from public.dates'), { code: '42501' })
   await assert.rejects(pg.query('select public.dashboard()'), { code: '42501' })
+})
+
+test('rounds saved coordinates during migration and enforces precision on direct authenticated writes', async () => {
+  await migrate(async () => {
+    await pg.exec('set role authenticated')
+    await login(0)
+    await pg.query('select create_space()')
+    await pg.query('insert into locations(lat, lon) values (1.005, -12.345)')
+    await pg.exec('reset role')
+  }, '010_dashboard_meeting_history.sql')
+
+  assert.deepEqual((await pg.query('select lat, lon from locations')).rows, [{ lat: 1.01, lon: -12.35 }])
+  const updated = await pg.query('update locations set lon = 17.123 returning lat, lon')
+  assert.deepEqual(updated.rows, [{ lat: 1.01, lon: 17.12 }])
+  await assert.rejects(pg.query('update locations set lon = 180.001'), { code: '23514' })
+  await pg.query('delete from locations')
+  await assert.rejects(pg.query('insert into locations(lat, lon) values (90.001, 13)'), { code: '23514' })
+  const saved = await pg.query('insert into locations(lat, lon) values (-89.999, 179.999) returning lat, lon')
+  assert.deepEqual(saved.rows, [{ lat: -90, lon: 180 }])
 })
 
 test('pairing, one-time invite, shared dates, private locations and outsider isolation', async () => {

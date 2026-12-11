@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DATE_CATEGORIES } from './date-categories'
+import { roundCoordinate } from './location-precision'
 
 const uuid = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -29,7 +30,10 @@ export const datesQuerySchema = z.object({
   order: z.enum(['asc', 'desc']).default('desc'),
   offset,
 })
-export const updateLocationRequestSchema = z.strictObject(coordinates)
+export const updateLocationRequestSchema = z.strictObject(coordinates).transform(({ lat, lon }) => ({
+  lat: roundCoordinate(lat),
+  lon: roundCoordinate(lon),
+}))
 export const photosQuerySchema = z.object({ offset })
 export const photoParamsSchema = z.object({ name: uuid })
 export const photoUploadParamsSchema = z.object({ uploadId: uuid })

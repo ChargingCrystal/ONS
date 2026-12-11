@@ -427,3 +427,52 @@ describe('privacy', () => {
     expect(useRouter().currentRoute.value.fullPath).toBe('/dates')
   })
 })
+
+// The map needs the places themselves, as the API rounded them.
+describe('the places', () => {
+  test('are not there before anybody has saved one', async () => {
+    const location = await loaded()
+
+    expect(location.myPlace.value).toBeNull()
+    expect(location.partnerPlace.value).toBeNull()
+  })
+
+  test('tell mine from the other one by the user, not by the order', async () => {
+    places.seed(BENS_PLACE, ANNS_PLACE)
+
+    const location = await loaded()
+
+    expect(location.myPlace.value).toEqual({ lat: ANNS_PLACE.lat, lon: ANNS_PLACE.lon })
+    expect(location.partnerPlace.value).toEqual({ lat: BENS_PLACE.lat, lon: BENS_PLACE.lon })
+  })
+
+  test.each([
+    ['only mine', [ANNS_PLACE], true, false],
+    ['only the other one', [BENS_PLACE], false, true],
+  ])('are there one by one: %s', async (_name, rows, mine, partner) => {
+    places.seed(...rows)
+
+    const location = await loaded()
+
+    expect(location.myPlace.value !== null).toBe(mine)
+    expect(location.partnerPlace.value !== null).toBe(partner)
+  })
+
+  test('hand over nothing but the coordinates', async () => {
+    places.seed(ANNS_PLACE, BENS_PLACE)
+
+    const location = await loaded()
+
+    expect(Object.keys(location.myPlace.value!).sort()).toEqual(['lat', 'lon'])
+  })
+
+  test('follow the own location when it is deleted', async () => {
+    places.seed(ANNS_PLACE, BENS_PLACE)
+    const location = await loaded()
+
+    await location.remove()
+
+    expect(location.myPlace.value).toBeNull()
+    expect(location.partnerPlace.value).toEqual({ lat: BENS_PLACE.lat, lon: BENS_PLACE.lon })
+  })
+})

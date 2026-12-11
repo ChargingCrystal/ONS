@@ -49,7 +49,8 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
   There is currently no scheduled sweep. After the signed upload hold expires, remaining files count against quota
   at their stored size. Until a sweep exists, retry cancellation with the upload ID or remove the files through
   space deletion. Future cleanup must use the Storage API after the hold expires and preserve confirmed photos.
-- **In review:** [photo reactions contract](https://github.com/ChargingCrystal/ONS/pull/39). Implement after approval.
+- **Contract merged:** [photo reactions](https://github.com/ChargingCrystal/ONS/pull/39). The API and database
+  implementation remain open.
 
 ## P2: lifecycle and robustness
 
@@ -93,8 +94,8 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
 
 - **Done** (PR #1). Vitest runs unit, component, and PGlite isolation tests. Geo calculations have unit tests.
   The live Storage workflow also exercises space deletion on a disposable Supabase stack (PR #26).
-- **CI:** `Test and build` runs the full suite and the build for pull requests. Add push checks on `main`, then
-  require CI and enable automatic deletion of merged branches once `main` is green.
+- **CI:** `Test and build` runs the full suite and the build for pull requests. [PR #41](https://github.com/ChargingCrystal/ONS/pull/41)
+  adds push checks on `main`. Enable required CI and automatic deletion of merged branches after a green push run.
 - **Open:** add a small Playwright suite for authentication, pairing, creating a date, and uploading a photo.
 - **Open:** update `Lastenheft_Ons.md` section 12 after team agreement.
 

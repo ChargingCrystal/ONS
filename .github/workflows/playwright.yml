@@ -1,0 +1,55 @@
+name: Playwright
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/playwright.yml'
+      - 'tests/e2e/**'
+      - 'package*.json'
+      - 'nuxt.config.ts'
+      - 'server/**'
+      - 'supabase/**'
+      - 'shared/**'
+      - 'pages/**'
+      - 'components/**'
+      - 'composables/**'
+      - 'stores/**'
+      - 'middleware/**'
+      - 'plugins/**'
+      - 'i18n/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    name: Browser smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/e2e/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix tests/e2e
+      - run: npm --prefix tests/e2e exec -- playwright install --with-deps chromium
+      - run: npm run build
+      - name: Run Playwright against disposable Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes supabase@3.5.0 start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta,mailpit > /dev/null
+          status=$(npx --yes supabase@3.5.0 status -o env)
+          key=$(printf '%s\n' "$status" | sed -n -E 's/^PUBLISHABLE_KEY="?([^"]+)"?$/\1/p')
+          if [[ -z "$key" ]]; then
+            key=$(printf '%s\n' "$status" | sed -n -E 's/^ANON_KEY="?([^"]+)"?$/\1/p')
+          fi
+          ONS_E2E_SUPABASE_KEY="$key" npm --prefix tests/e2e test

@@ -799,3 +799,25 @@ describe('other languages', () => {
     expect(page.get('h1').text()).toBe(heading)
   })
 })
+
+// The page used to ask every five seconds while it waited for a partner. Now the live channel
+// (app.vue) and the return to the tab do it. The test records the timers that the page sets.
+describe('without polling', () => {
+  test('loads once when opened and sets no timer for a later request', async () => {
+    const delays: number[] = []
+    const realSetTimeout = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: () => void, delay?: number, ...args: unknown[]) => {
+      delays.push(Number(delay ?? 0))
+      return realSetTimeout(handler, delay, ...args)
+    }) as typeof setTimeout)
+    backend.space = alone()
+
+    const page = await openWith(CODE)
+    await flushPromises()
+
+    expect(backend.requests['GET /api/space']).toHaveBeenCalledTimes(1)
+    // vi.waitFor uses a timer of one second. Polling used five seconds.
+    expect(delays.filter(delay => delay >= 2000)).toEqual([])
+    page.unmount()
+  })
+})

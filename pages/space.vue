@@ -4,8 +4,9 @@ const { t } = useI18n()
 const store = useSpaceStore()
 const { state, notice, refresh, deletionPending } = useSpace()
 
-// Loads the space now and keeps it current while this page is open.
-useSpaceAutoRefresh(refresh)
+// Loads the space now. Changes arrive through the live channel (app.vue); coming back to the tab loads it too.
+onMounted(() => refresh())
+useRefreshOnReturn(refresh)
 
 useHead({ title: () => t('pages.space.title') })
 

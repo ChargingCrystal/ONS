@@ -8,6 +8,7 @@ import { createFakeAuth } from '../../composables/__tests__/fake-auth'
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button } from '../../composables/__tests__/form-helpers'
 import { resetSpace } from '../../composables/__tests__/reset-space'
+import { useLiveStore } from '../../stores/live'
 import DashboardPage from '../dashboard.vue'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
@@ -284,5 +285,36 @@ describe('coming back to the page', () => {
 
     await vi.waitFor(() => expect(page.text()).toContain('Noch 3 Tage'))
     expect(dashboard.request).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('live updates', () => {
+  test('show a date that the partner added, without a reload', async () => {
+    const page = await openPair(aDashboard())
+    expect(page.text()).not.toContain('Tage')
+    dashboard.answer = withMeeting('2026-12-04T08:00:00+00:00')
+
+    await useLiveStore().dispatch('dates.changed')
+
+    await vi.waitFor(() => expect(page.text()).toContain('3 Tage'))
+  })
+
+  test('are not listened to after the page was left', async () => {
+    const page = await openPair()
+    page.unmount()
+    dashboard.request.mockClear()
+
+    await useLiveStore().dispatch('dates.changed')
+
+    expect(dashboard.request).not.toHaveBeenCalled()
+  })
+
+  test('leave the other signals alone', async () => {
+    await openPair()
+    dashboard.request.mockClear()
+
+    await useLiveStore().dispatch('photos.changed')
+
+    expect(dashboard.request).not.toHaveBeenCalled()
   })
 })

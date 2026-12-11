@@ -1,5 +1,6 @@
 // Refreshes once when somebody comes back to the tab or window. No polling.
-// The same pattern as in useSpaceAutoRefresh. Live updates (F10) will replace it.
+// Live updates (useLiveRefresh) show changes as they happen. This stays for what a signal cannot
+// cover: a tab that slept, and photo addresses that expire after five minutes.
 export function useRefreshOnReturn(refresh: () => Promise<unknown>) {
   let requestRunning = false
 

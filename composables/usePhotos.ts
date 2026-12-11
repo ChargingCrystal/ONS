@@ -36,11 +36,14 @@ export function usePhotos() {
   const deleting = ref(new Set<string>())
   // Deleted names. An answer that was already on the way must not bring them back.
   const removed = new Set<string>()
+  // When the address of each photo arrived, to keep it until it is about to expire.
+  const issuedAt = new Map<string, number>()
   // Only the answer to the newest load counts.
   let newest = 0
   // Counts changes to the list. A refresh that started before a change is outdated.
   let changes = 0
   let refreshing: Promise<boolean> | undefined
+  let updating: Promise<boolean> | undefined
 
   function fetchPage(offset: number) {
     return api<PhotosResponse>('/api/photos', { query: { offset } })
@@ -75,6 +78,15 @@ export function usePhotos() {
       return undefined
     }
     return error instanceof ApiError ? error.messageKey : 'errors.unexpected'
+  }
+
+  // Notes that these addresses have just arrived.
+  function stamp(rows: Photo[], replaceAll = false) {
+    if (replaceAll) {
+      issuedAt.clear()
+    }
+    const now = Date.now()
+    rows.forEach(photo => issuedAt.set(photo.name, now))
   }
 
   function show(rows: Photo[], hasNext: boolean) {
@@ -117,6 +129,7 @@ export function usePhotos() {
       return
     }
     removed.clear()
+    stamp(answer.rows, true)
     show(answer.rows, answer.rows.length === PHOTOS_PAGE_SIZE)
   }
 
@@ -136,6 +149,7 @@ export function usePhotos() {
       const known = new Set(photos.value.map(photo => photo.name))
       const fresh = rows.filter(photo => !known.has(photo.name) && !removed.has(photo.name))
       changes += 1
+      stamp(fresh)
       photos.value = [...photos.value, ...fresh]
       hasMore.value = rows.length === PHOTOS_PAGE_SIZE
     }
@@ -147,7 +161,9 @@ export function usePhotos() {
     }
   }
 
-  async function readAgain() {
+  // "renew": every photo gets a new address. "merge": photos that are shown keep theirs until it is about
+  // to expire, so that their images are not loaded again.
+  async function readAgain(mode: 'renew' | 'merge') {
     const mine = newest
     const before = changes
     const pageCount = Math.max(1, Math.ceil(photos.value.length / PHOTOS_PAGE_SIZE))
@@ -168,7 +184,27 @@ export function usePhotos() {
     if (!answer.pages) {
       return false
     }
-    show(answer.pages.rows, answer.pages.hasNext)
+    if (mode === 'renew') {
+      stamp(answer.pages.rows, true)
+      show(answer.pages.rows, answer.pages.hasNext)
+      return true
+    }
+
+    const merged = mergePhotos({
+      current: photos.value,
+      incoming: answer.pages.rows,
+      issuedAt,
+      now: Date.now(),
+    })
+    // An image that was given up stays given up as long as its address is the same.
+    const sameAddress = new Map(photos.value.map(photo => [photo.name, photo.url]))
+    const stillBroken = merged.photos
+      .filter(photo => broken.value.has(photo.name) && sameAddress.get(photo.name) === photo.url)
+      .map(photo => photo.name)
+    issuedAt.clear()
+    merged.issuedAt.forEach((time, name) => issuedAt.set(name, time))
+    show(merged.photos, answer.pages.hasNext)
+    stillBroken.forEach(name => broken.value.add(name))
     return true
   }
 
@@ -178,10 +214,22 @@ export function usePhotos() {
     if (status.value === 'loading') {
       return Promise.resolve(false)
     }
-    refreshing ??= readAgain().finally(() => {
+    refreshing ??= readAgain('renew').finally(() => {
       refreshing = undefined
     })
     return refreshing
+  }
+
+  // For live signals: reads the list again and keeps the addresses of the photos that are shown.
+  // Returns true if the new list is shown. Calls that arrive while one is running share it.
+  function update() {
+    if (status.value === 'loading') {
+      return Promise.resolve(false)
+    }
+    updating ??= readAgain('merge').finally(() => {
+      updating = undefined
+    })
+    return updating
   }
 
   // After an upload. A request that is already on the way may be too old to contain
@@ -275,6 +323,7 @@ export function usePhotos() {
     load,
     loadMore,
     refresh,
+    update,
     showNewPhoto,
     imageFailed,
     imageLoaded,

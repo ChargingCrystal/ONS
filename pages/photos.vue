@@ -12,6 +12,7 @@ const {
   load,
   loadMore,
   refresh,
+  update,
   showNewPhoto,
   imageFailed,
   imageLoaded,
@@ -24,6 +25,8 @@ const { completed } = usePhotoUpload()
 
 // The addresses of the images expire after five minutes, so they are renewed on return.
 useRefreshOnReturn(refresh)
+// A live signal keeps the addresses of the photos that are shown, so their images do not load again.
+useLiveRefresh({ 'photos.changed': update })
 
 useHead({ title: () => t('pages.photos.title') })
 

@@ -330,3 +330,148 @@ describe('deleting', () => {
     expect(photos.requests.delete).toHaveBeenCalledTimes(1)
   })
 })
+
+// A live signal means that something changed. The images must not load again for that.
+describe('updating after a live signal', () => {
+  const urlOf = (gallery: ReturnType<typeof usePhotos>, name: string) =>
+    gallery.photos.value.find(photo => photo.name === name)?.url
+
+  test('shows a new photo and removes a deleted one', async () => {
+    photos.seed(aPhoto(1), aPhoto(2))
+    const gallery = await loaded()
+    photos.seed(aPhoto(3), aPhoto(2))
+
+    await expect(gallery.update()).resolves.toBe(true)
+
+    expect(names(gallery)).toEqual([photoId(3), photoId(2)])
+  })
+
+  test('keeps the addresses of the photos that are already shown, so that the images do not load again', async () => {
+    photos.seed(aPhoto(1), aPhoto(2))
+    const gallery = await loaded()
+    const before = [urlOf(gallery, photoId(1)), urlOf(gallery, photoId(2))]
+    photos.seed(aPhoto(3), aPhoto(2), aPhoto(1))
+
+    await gallery.update()
+
+    expect(urlOf(gallery, photoId(1))).toBe(before[0])
+    expect(urlOf(gallery, photoId(2))).toBe(before[1])
+    expect(urlOf(gallery, photoId(3))).toBeTruthy()
+  })
+
+  test('takes the address of a new photo from the answer', async () => {
+    const gallery = await loaded()
+    photos.seed(aPhoto(1))
+
+    await gallery.update()
+
+    expect(urlOf(gallery, photoId(1))).toMatch(/^https:\/\/storage\.test\//)
+  })
+
+  test('renews an address shortly before it expires', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    const before = urlOf(gallery, photoId(1))
+
+    vi.setSystemTime(new Date('2026-12-01T10:03:00Z'))
+    await gallery.update()
+    expect(urlOf(gallery, photoId(1))).toBe(before)
+
+    vi.setSystemTime(new Date('2026-12-01T10:04:30Z'))
+    await gallery.update()
+    expect(urlOf(gallery, photoId(1))).not.toBe(before)
+    vi.useRealTimers()
+  })
+
+  test('counts from the last renewal, not from the first load', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'))
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    vi.setSystemTime(new Date('2026-12-01T10:04:30Z'))
+    await gallery.update()
+    const renewed = urlOf(gallery, photoId(1))
+
+    vi.setSystemTime(new Date('2026-12-01T10:07:00Z'))
+    await gallery.update()
+
+    expect(urlOf(gallery, photoId(1))).toBe(renewed)
+    vi.useRealTimers()
+  })
+
+  test('still lets "refresh" renew every address, for an image that did not load', async () => {
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    const before = urlOf(gallery, photoId(1))
+
+    await gallery.refresh()
+
+    expect(urlOf(gallery, photoId(1))).not.toBe(before)
+  })
+
+  test('keeps as many pages as are on screen', async () => {
+    photos.seedMany(65)
+    const gallery = await loaded()
+    await gallery.loadMore()
+    photos.requests.list.mockClear()
+
+    await gallery.update()
+
+    expect(photos.requests.list.mock.calls).toEqual([[{ offset: '0' }], [{ offset: '30' }]])
+    expect(gallery.photos.value).toHaveLength(60)
+  })
+
+  test('keeps what is there when it fails', async () => {
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    photos.failListing()
+
+    await expect(gallery.update()).resolves.toBe(false)
+
+    expect(names(gallery)).toEqual([photoId(1)])
+    expect(gallery.status.value).toBe('ready')
+  })
+
+  test('does nothing while the first load runs', async () => {
+    const gallery = usePhotos()
+
+    await expect(gallery.update()).resolves.toBe(false)
+
+    expect(photos.requests.list).not.toHaveBeenCalled()
+  })
+
+  test('shows that there is no space any more', async () => {
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    space.space = null
+    photos.failListing(403, 'no_space')
+
+    await gallery.update()
+
+    expect(gallery.status.value).toBe('noSpace')
+    expect(gallery.photos.value).toEqual([])
+  })
+
+  test('does not bring back a photo that was just deleted here', async () => {
+    photos.seed(aPhoto(1), aPhoto(2))
+    const gallery = await loaded()
+    const gone = gallery.photos.value.find(photo => photo.name === photoId(1))!
+
+    await gallery.remove(gone)
+    await gallery.update()
+
+    expect(names(gallery)).toEqual([photoId(2)])
+  })
+
+  test('shares one request between signals that arrive together', async () => {
+    photos.seed(aPhoto(1))
+    const gallery = await loaded()
+    photos.requests.list.mockClear()
+
+    await Promise.all([gallery.update(), gallery.update()])
+
+    expect(photos.requests.list).toHaveBeenCalledTimes(1)
+  })
+})

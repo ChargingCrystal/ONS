@@ -3,8 +3,9 @@
 const { t, localeProperties } = useI18n()
 const { status, data, loadError, countdown, load, refresh } = useDashboard()
 
-// Shows the partner's changes to somebody who comes back to the tab.
+// Shows the partner's changes to somebody who comes back to the tab, and as soon as they happen.
 useRefreshOnReturn(refresh)
+useLiveRefresh({ 'dates.changed': refresh })
 
 useHead({ title: () => t('pages.dashboard.title') })
 

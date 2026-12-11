@@ -9,6 +9,7 @@ import { ANNS_PLACE, BENS_PLACE, fakeLocationApi } from '../../composables/__tes
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button, description, field } from '../../composables/__tests__/form-helpers'
 import { resetSpace } from '../../composables/__tests__/reset-space'
+import { useLiveStore } from '../../stores/live'
 import MapPage from '../map.vue'
 
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
@@ -539,5 +540,38 @@ describe('coming back to the page', () => {
 
     await shows(page, '500 km voneinander entfernt')
     expect((field(page, 'Breitengrad').element as HTMLInputElement).value).toBe('51')
+  })
+})
+
+describe('live updates', () => {
+  test('show the location of the partner as soon as it is saved', async () => {
+    places.seed(ANNS_PLACE)
+    const page = await open()
+    expect(page.text()).not.toContain('voneinander entfernt')
+
+    places.seed(ANNS_PLACE, BENS_PLACE)
+    await useLiveStore().dispatch('locations.changed')
+
+    await shows(page, '500 km voneinander entfernt')
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(3))
+  })
+
+  test('are not listened to after the page was left', async () => {
+    const page = await open()
+    page.unmount()
+    places.requests.get.mockClear()
+
+    await useLiveStore().dispatch('locations.changed')
+
+    expect(places.requests.get).not.toHaveBeenCalled()
+  })
+
+  test('leave the other signals alone', async () => {
+    await open()
+    places.requests.get.mockClear()
+
+    await useLiveStore().dispatch('dates.changed')
+
+    expect(places.requests.get).not.toHaveBeenCalled()
   })
 })

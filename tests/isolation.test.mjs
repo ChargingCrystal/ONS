@@ -329,6 +329,21 @@ test('photo upload cancellation keeps the expiry of a possibly issued link for d
   await reservePhoto(1)
 })
 
+test.each(['cancelled', 'never confirmed'])('counts stored bytes after a %s photo hold expires', async state => {
+  await createPhotoSpace()
+  const upload = await reservePhoto(100)
+  if (state === 'cancelled') await pg.query('select cancel_photo_upload($1)', [upload.uploadId])
+  await storePhoto(upload.path, 100)
+  for (let index = 0; index < 9; index++) {
+    await reservePhoto(1)
+  }
+
+  await expireUploadReservation(upload.uploadId)
+  await assert.rejects(reservePhoto(1), { code: 'PT409' })
+  await deletePhotoObject(upload.path)
+  await reservePhoto(1)
+})
+
 async function expireUploadReservation(id) {
   await pg.exec('reset role')
   await pg.query(`

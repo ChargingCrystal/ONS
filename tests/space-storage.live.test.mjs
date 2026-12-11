@@ -129,4 +129,41 @@ describe.skipIf(!enabled)('space deletion against local Supabase Storage', () =>
       expect(error).toBeTruthy()
     }
   }, 60_000)
+
+  test('cancels a late signed upload during pending deletion and preserves confirmed photos', async () => {
+    const owner = await signUp()
+    const partner = await signUp()
+    const { id: spaceId } = await call(owner, 'POST', '/space', 200)
+    const { invite } = await call(owner, 'GET', '/space', 200)
+    await call(partner, 'POST', '/space/join', 200, { code: invite })
+
+    const input = { mime: 'image/png', size: image.length }
+    const confirmed = await call(owner, 'POST', '/photos/upload-url', 200, input)
+    const unconfirmed = await call(owner, 'POST', '/photos/upload-url', 200, input)
+    const late = await call(owner, 'POST', '/photos/upload-url', 200, input)
+    const bucket = owner.client.storage.from('gallery')
+    for (const upload of [confirmed, unconfirmed]) {
+      checked(await bucket.uploadToSignedUrl(upload.path, upload.token, image, { contentType: 'image/png' }))
+    }
+    await call(owner, 'POST', '/photos/confirm', 200, { uploadId: confirmed.uploadId })
+    await call(partner, 'DELETE', `/photos/uploads/${unconfirmed.uploadId}`, 204)
+    expect(checked(await adminBucket.download(unconfirmed.path)).size).toBe(image.length)
+
+    const plan = await call(partner, 'DELETE', '/space', 202, { spaceId })
+    const cancelLate = `/photos/uploads/${late.uploadId}`
+    await call(owner, 'DELETE', cancelLate, 204)
+    await call(owner, 'DELETE', `/photos/uploads/${confirmed.uploadId}`, 204)
+    expect((await call(partner, 'GET', '/space', 200)).deletion).toEqual({ retryAt: plan.retryAt })
+
+    checked(await bucket.uploadToSignedUrl(late.path, late.token, image, { contentType: 'image/png' }))
+    expect(checked(await adminBucket.download(late.path)).size).toBe(image.length)
+    expireReservations(spaceId)
+    await call(owner, 'DELETE', cancelLate, 204)
+    await call(owner, 'DELETE', cancelLate, 204)
+    expect((await adminBucket.download(late.path)).error).toBeTruthy()
+    expect(checked(await adminBucket.download(confirmed.path)).size).toBe(image.length)
+
+    await call(partner, 'DELETE', '/space', 204, { spaceId })
+    expect(checked(await adminBucket.listV2()).objects).toEqual([])
+  }, 60_000)
 })

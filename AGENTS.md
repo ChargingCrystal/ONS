@@ -31,7 +31,10 @@ Course milestones: working prototype for Business Angel Meeting II (December), p
 - Decided: **Pinia** (`pinia` 3 with `@pinia/nuxt` 0.11) holds client state, starting with the session.
 - Decided: **rendering.** Only the landing page (`/`, `/en`, `/nl`) is rendered on the server. Every other page is
   rendered in the browser (`routeRules` in `nuxt.config.ts`), because the Supabase session is stored there.
-- Not installed yet: the map library and the chart library.
+- Decided: the map uses **Leaflet** 1.9 with OpenStreetMap tiles (`leaflet`, no plugins). It is loaded in the browser
+  only, by `loadLeaflet()` in a chunk of its own, and drawn with own marker icons (the default icon images are not
+  found after bundling). The calculations are in `composables/mapRules.ts`.
+- Not installed yet: the chart library.
 
 ## Ownership (who works where)
 

@@ -3,6 +3,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { RouterLink } from 'vue-router'
 import { createFakeAuth } from '../../composables/__tests__/fake-auth'
+import { fakeLeaflet } from '../../composables/__tests__/fake-leaflet'
 import { fakeGeolocation, installGeolocation } from '../../composables/__tests__/fake-geolocation'
 import { ANNS_PLACE, BENS_PLACE, fakeLocationApi } from '../../composables/__tests__/fake-location-api'
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
@@ -13,12 +14,17 @@ import MapPage from '../map.vue'
 const supabase = vi.hoisted(() => ({ auth: undefined as unknown }))
 mockNuxtImport('useSupabaseAuth', () => () => supabase.auth)
 
+// Leaflet is loaded in the browser only. The tests hand over a stand-in.
+const leafletFake = vi.hoisted(() => ({ load: undefined as unknown as () => Promise<unknown> }))
+mockNuxtImport('loadLeaflet', () => () => leafletFake.load())
+
 // The pages are attached to the document so that focus works.
 enableAutoUnmount(afterEach)
 
 let space: ReturnType<typeof fakeSpaceApi>
 let places: ReturnType<typeof fakeLocationApi>
 let browser: ReturnType<typeof fakeGeolocation>
+let leaflet: ReturnType<typeof fakeLeaflet>
 let removeGeolocation: () => void
 
 beforeEach(async () => {
@@ -27,6 +33,8 @@ beforeEach(async () => {
   space = fakeSpaceApi()
   space.space = spaceOf([member(ANN, 'Ann'), member(BEN, 'Ben', 2)])
   places = fakeLocationApi()
+  leaflet = fakeLeaflet()
+  leafletFake.load = vi.fn(async () => leaflet.leaflet)
   browser = fakeGeolocation()
   removeGeolocation = installGeolocation(browser.geolocation)
   await useNuxtApp().$i18n.setLocale('de')
@@ -126,7 +134,9 @@ describe('privacy', () => {
 
     expect(page.text()).toContain('Nur die zweite Person in deinem Bereich kann deinen Standort sehen.')
     expect(page.text()).toContain('Du kannst ihn jederzeit löschen.')
-    expect(page.text()).toContain('Der Link zu OpenStreetMap übergibt den Mittelpunkt an OpenStreetMap.')
+    expect(page.text()).toContain('Die Karte lädt Kacheln von OpenStreetMap.')
+    expect(page.text()).toContain('sieht OpenStreetMap deine IP-Adresse und den ungefähr angezeigten Ausschnitt')
+    expect(page.text()).toContain('Der Link zu OpenStreetMap übergibt außerdem den Mittelpunkt.')
   })
 
   test('says next to the form that the location is rounded', async () => {
@@ -238,6 +248,97 @@ describe('both locations', () => {
     expect(page.text()).toContain('500 km apart')
     expect(page.text()).toContain('52.30°')
     expect(page.get('a').text()).toBe('Open in OpenStreetMap (new tab)')
+  })
+})
+
+describe('the map', () => {
+  const MAP = 'Karte'
+  const shownMap = (page: Page) => page.findAll('h2').find(heading => heading.text() === MAP)
+
+  test('shows both places and the midpoint above the text', async () => {
+    places.seed(ANNS_PLACE, BENS_PLACE)
+
+    const page = await open()
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(3))
+
+    expect(leaflet.markers().map(marker => marker.latlng))
+      .toEqual([[52.41, 12.53], [52.09, 5.12], [52.30123, 8.83456]])
+    expect(leaflet.lines()).toHaveLength(1)
+    const headings = page.findAll('h2').map(heading => heading.text())
+    expect(headings.indexOf(MAP)).toBeLessThan(headings.indexOf(DISTANCE))
+  })
+
+  test('keeps the distance and the midpoint as text', async () => {
+    places.seed(ANNS_PLACE, BENS_PLACE)
+
+    const page = await open()
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(3))
+
+    expect(section(page, DISTANCE).text()).toContain('500 km voneinander entfernt')
+    expect(section(page, DISTANCE).text()).toContain('52,30°')
+  })
+
+  test('shows only the own place while the other one is missing', async () => {
+    places.seed(ANNS_PLACE)
+
+    await open()
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(1))
+
+    expect(leaflet.markers().map(marker => leaflet.labelOf(marker))).toEqual(['Dein Standort'])
+    expect(leaflet.lines()).toEqual([])
+  })
+
+  test('shows only the other place while the own one is missing', async () => {
+    places.seed(BENS_PLACE)
+
+    await open()
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(1))
+
+    expect(leaflet.markers().map(marker => leaflet.labelOf(marker))).toEqual(['Standort der zweiten Person'])
+  })
+
+  test('is not shown, and Leaflet is not loaded, while nobody has saved a place', async () => {
+    const page = await open()
+
+    expect(shownMap(page)).toBeUndefined()
+    expect(leafletFake.load).not.toHaveBeenCalled()
+  })
+
+  test('appears when the first place is saved', async () => {
+    const page = await open()
+    expect(shownMap(page)).toBeUndefined()
+
+    await field(page, 'Breitengrad').setValue('52,41')
+    await field(page, 'Längengrad').setValue('12,53')
+    await page.get('form').trigger('submit')
+
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(1))
+    expect(leaflet.markers()[0]!.latlng).toEqual([52.41, 12.53])
+  })
+
+  test('disappears when the last place is deleted', async () => {
+    places.seed(ANNS_PLACE)
+    const page = await open()
+    await vi.waitFor(() => expect(leaflet.markers()).toHaveLength(1))
+
+    await button(page, 'Standort löschen').trigger('click')
+    await button(page, 'Ja, löschen').trigger('click')
+
+    await vi.waitFor(() => expect(shownMap(page)).toBeUndefined())
+    expect(leaflet.maps[0]!.remove).toHaveBeenCalled()
+  })
+
+  test('still lets the person use the page when the map cannot be loaded', async () => {
+    places.seed(ANNS_PLACE, BENS_PLACE)
+    leafletFake.load = async () => {
+      throw new Error('offline')
+    }
+
+    const page = await open()
+
+    await shows(page, 'Die Karte konnte nicht geladen werden.')
+    expect(section(page, DISTANCE).text()).toContain('500 km voneinander entfernt')
+    expect(page.find('form').exists()).toBe(true)
   })
 })
 

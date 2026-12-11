@@ -211,7 +211,20 @@
     "privacy": {
       "title": "Datenschutz",
       "visibility": "Nur die zweite Person in deinem Bereich kann deinen Standort sehen. Du kannst ihn jederzeit löschen.",
-      "map": "Der Link zu OpenStreetMap übergibt den Mittelpunkt an OpenStreetMap."
+      "map": "Die Karte lädt Kacheln von OpenStreetMap. Dabei sieht OpenStreetMap deine IP-Adresse und den ungefähr angezeigten Ausschnitt. Der Link zu OpenStreetMap übergibt außerdem den Mittelpunkt."
+    },
+    "map": {
+      "title": "Karte",
+      "label": "Karte mit euren Standorten",
+      "loading": "Die Karte wird geladen …",
+      "failed": "Die Karte konnte nicht geladen werden.",
+      "alternative": "Entfernung und Mittelpunkt stehen auch als Text unter der Karte.",
+      "failedAlternative": "Entfernung und Mittelpunkt gibt es weiterhin als Text.",
+      "mine": "Dein Standort",
+      "partner": "Standort der zweiten Person",
+      "midpoint": "Mittelpunkt",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern"
     },
     "summary": "Entfernung",
     "distance": "{distance} km voneinander entfernt",

@@ -211,7 +211,20 @@
     "privacy": {
       "title": "Privacy",
       "visibility": "Only the partner in your space can see your location. You can delete it at any time.",
-      "map": "The OpenStreetMap link sends the midpoint to OpenStreetMap."
+      "map": "The map loads tiles from OpenStreetMap. OpenStreetMap can see your IP address and roughly the area shown. The link to OpenStreetMap also passes on the midpoint."
+    },
+    "map": {
+      "title": "Map",
+      "label": "Map of your locations",
+      "loading": "Loading the map …",
+      "failed": "The map could not be loaded.",
+      "alternative": "Distance and midpoint are also given as text below the map.",
+      "failedAlternative": "Distance and midpoint are still available as text.",
+      "mine": "Your location",
+      "partner": "Your partner’s location",
+      "midpoint": "Midpoint",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out"
     },
     "summary": "Distance",
     "distance": "{distance} km apart",

@@ -58,6 +58,8 @@
   --spacing-8: var(--ons-space-8);
   --spacing-12: var(--ons-space-12);
   --spacing-touch: var(--ons-size-touch);
+  --spacing-map: var(--ons-size-map);
+  --spacing-map-wide: var(--ons-size-map-wide);
 
   --radius-*: initial;
   --radius-sm: var(--ons-radius-sm);

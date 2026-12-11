@@ -211,7 +211,20 @@
     "privacy": {
       "title": "Privacy",
       "visibility": "Alleen je partner in jullie ruimte kan je locatie zien. Je kunt die altijd verwijderen.",
-      "map": "De link naar OpenStreetMap geeft het middelpunt door aan OpenStreetMap."
+      "map": "De kaart laadt tegels van OpenStreetMap. OpenStreetMap ziet daarbij je IP-adres en ongeveer het getoonde kaartgedeelte. De link naar OpenStreetMap geeft bovendien het middelpunt door."
+    },
+    "map": {
+      "title": "Kaart",
+      "label": "Kaart met jullie locaties",
+      "loading": "De kaart wordt geladen …",
+      "failed": "De kaart kon niet worden geladen.",
+      "alternative": "Afstand en middelpunt staan ook als tekst onder de kaart.",
+      "failedAlternative": "Afstand en middelpunt zijn nog steeds als tekst beschikbaar.",
+      "mine": "Jouw locatie",
+      "partner": "Locatie van je partner",
+      "midpoint": "Middelpunt",
+      "zoomIn": "Inzoomen",
+      "zoomOut": "Uitzoomen"
     },
     "summary": "Afstand",
     "distance": "{distance} km van elkaar",

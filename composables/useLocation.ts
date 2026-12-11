@@ -44,6 +44,10 @@ export function useLocation() {
   const mine = computed(() => data.value?.partners.find(place => place.user_id === session.user?.id))
   const hasMine = computed(() => Boolean(mine.value))
   const hasPartners = computed(() => Boolean(data.value?.partners.some(place => place !== mine.value)))
+  // The places as the API rounded them, without the user ids. For the map.
+  const partner = computed(() => data.value?.partners.find(place => place !== mine.value))
+  const myPlace = computed(() => (mine.value ? { lat: mine.value.lat, lon: mine.value.lon } : null))
+  const partnerPlace = computed(() => (partner.value ? { lat: partner.value.lat, lon: partner.value.lon } : null))
   // The API calculates both. They are null until both locations are there.
   const distanceKm = computed(() => data.value?.distanceKm ?? null)
   const midpoint = computed(() => data.value?.midpoint ?? null)
@@ -194,6 +198,8 @@ export function useLocation() {
     locating,
     hasMine,
     hasPartners,
+    myPlace,
+    partnerPlace,
     distanceKm,
     midpoint,
     load,

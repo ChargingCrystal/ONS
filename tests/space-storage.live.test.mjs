@@ -166,4 +166,44 @@ describe.skipIf(!enabled)('space deletion against local Supabase Storage', () =>
     await call(partner, 'DELETE', '/space', 204, { spaceId })
     expect(checked(await adminBucket.listV2()).objects).toEqual([])
   }, 60_000)
+
+  test('lists and removes photo reactions through the API on a real Supabase stack', async () => {
+    const owner = await signUp()
+    const partner = await signUp()
+    const { id: spaceId } = await call(owner, 'POST', '/space', 200)
+    const { invite } = await call(owner, 'GET', '/space', 200)
+    await call(partner, 'POST', '/space/join', 200, { code: invite })
+
+    const input = { mime: 'image/png', size: image.length }
+    const upload = await call(owner, 'POST', '/photos/upload-url', 200, input)
+    const reactionPath = `/photos/${upload.uploadId}/reaction`
+    expect((await call(partner, 'PUT', reactionPath, 404, { reaction: 'sad' })).data.code).toBe('not_found')
+    const bucket = owner.client.storage.from('gallery')
+    checked(await bucket.uploadToSignedUrl(upload.path, upload.token, image, { contentType: 'image/png' }))
+    await call(owner, 'POST', '/photos/confirm', 200, { uploadId: upload.uploadId })
+
+    const reactions = async () => {
+      const [photo] = await call(owner, 'GET', '/photos', 200)
+      expect(photo.name).toBe(upload.uploadId)
+      return photo.reactions.map(({ reaction }) => reaction).sort()
+    }
+    expect(await reactions()).toEqual([])
+    await call(owner, 'PUT', reactionPath, 204, { reaction: 'heart' })
+    await call(owner, 'PUT', reactionPath, 204, { reaction: 'laugh' })
+    await call(partner, 'PUT', reactionPath, 204, { reaction: 'wow' })
+    expect(await reactions()).toEqual(['laugh', 'wow'])
+    await call(partner, 'DELETE', reactionPath, 204)
+    await call(partner, 'DELETE', reactionPath, 204)
+    expect(await reactions()).toEqual(['laugh'])
+    await call(partner, 'PUT', reactionPath, 204, { reaction: 'heart' })
+    await call(partner, 'DELETE', '/space/membership', 204)
+    expect(await reactions()).toEqual(['laugh'])
+
+    await call(owner, 'DELETE', '/space', 202, { spaceId })
+    await call(owner, 'PUT', reactionPath, 204, { reaction: 'thumbs_up' })
+    expect(await reactions()).toEqual(['thumbs_up'])
+    expireReservations(spaceId)
+    await call(owner, 'DELETE', '/space', 204, { spaceId })
+    expect(checked(await adminBucket.listV2()).objects).toEqual([])
+  }, 60_000)
 })

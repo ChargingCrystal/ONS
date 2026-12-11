@@ -17,7 +17,7 @@ const photo = {
 }
 
 describe('photo reactions contract', () => {
-  test.each(['heart', 'laugh', 'wow', 'sad', 'thumbs_up'])('accepts the proposed reaction key %s', (reaction) => {
+  test.each(['heart', 'laugh', 'wow', 'sad', 'thumbs_up'])('accepts the reaction key %s', (reaction) => {
     expect(setPhotoReactionRequestSchema.parse({ reaction })).toEqual({ reaction })
   })
 
@@ -32,7 +32,7 @@ describe('photo reactions contract', () => {
     expect(setPhotoReactionRequestSchema.safeParse(body).success).toBe(false)
   })
 
-  test('keeps the existing list shape and requires reactions in the proposed list shape', () => {
+  test('accepts earlier list responses through the compatible schema and requires reactions in the current response', () => {
     expect(photosResponseSchema.parse([photo])).toEqual([photo])
     expect(photosWithReactionsResponseSchema.safeParse([photo]).success).toBe(false)
   })

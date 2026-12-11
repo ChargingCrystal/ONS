@@ -400,6 +400,7 @@ describe('when the space is being deleted', () => {
 
     expect(upload.failure.value).toEqual({ step: 'reserving', messageKey: 'errors.api.spaceDeleting' })
     expect(send).not.toHaveBeenCalled()
-    expect(known.deletionPending.value).toBe(true)
+    // The space is loaded again in the background.
+    await vi.waitFor(() => expect(known.deletionPending.value).toBe(true))
   })
 })

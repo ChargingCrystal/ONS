@@ -75,7 +75,8 @@
       "renewHint": "Der alte Code wird dann sofort ungültig.",
       "noCode": "Zurzeit gibt es keinen gültigen Einladungscode.",
       "create": "Code erzeugen",
-      "gotCode": "Hast du selbst einen Code bekommen? Dann verlasse zuerst diesen Bereich."
+      "gotCode": "Hast du selbst einen Code bekommen? Dann verlasse zuerst diesen Bereich.",
+      "blocked": "Einladen ist vorübergehend nicht möglich, weil der Bereich gerade gelöscht wird."
     },
     "members": {
       "title": "Mitglieder",
@@ -94,17 +95,39 @@
       "open": "Bereich verlassen",
       "title": "Bereich verlassen?",
       "paired": "Du verlierst den Zugriff auf eure gemeinsamen Dates und Fotos. Gelöscht werden sie nicht: Sie bleiben im Bereich, und wer ihm später beitritt, kann sie sehen. Dein gespeicherter Standort wird entfernt.",
-      "alone": "Du bist allein in diesem Bereich. Wenn du gehst, kann ihn niemand mehr betreten, auch du nicht. Dates und Fotos werden nicht gelöscht, sind in der App aber nicht mehr erreichbar. Der Einladungscode wird ungültig und dein Standort entfernt.",
+      "alone": "Du bist allein in diesem Bereich. Wenn du gehst, wird der Bereich mit allen Dates, Fotos und deinem Standort endgültig gelöscht. Das lässt sich nicht rückgängig machen. Laufende Foto-Uploads können das um bis zu zwei Stunden verzögern.",
+      "deleting": "Dieser Bereich wird gerade gelöscht. Wenn du jetzt gehst, wird die Löschung abgeschlossen: Alle Dates, Fotos und Standorte sind dann für euch beide endgültig gelöscht. Laufende Foto-Uploads können das um bis zu zwei Stunden verzögern.",
       "confirm": "Ja, verlassen",
       "cancel": "Bleiben"
+    },
+    "delete": {
+      "title": "Bereich löschen",
+      "explanation": "Löscht den gemeinsamen Bereich mit allem, was darin liegt, für euch beide.",
+      "open": "Bereich löschen",
+      "dialogTitle": "Bereich löschen?",
+      "consequences": "Der Bereich wird mit allen Dates, Fotos und gespeicherten Standorten gelöscht, für euch beide. Das lässt sich nicht rückgängig machen. Laufende Foto-Uploads können die Löschung um bis zu zwei Stunden verzögern.",
+      "understood": "Ich verstehe, dass alles gelöscht wird und sich nicht wiederherstellen lässt.",
+      "cancel": "Bereich behalten",
+      "confirm": "Endgültig löschen"
+    },
+    "deletion": {
+      "title": "Löschung vorgemerkt",
+      "explanation": "Euer gemeinsamer Bereich wird gelöscht, sobald laufende Foto-Uploads abgeschlossen sind.",
+      "retryAt": "Ein erneuter Versuch ist ab {time} möglich.",
+      "retryNow": "Du kannst die Löschung jetzt abschließen.",
+      "blocked": "Einladen und Foto-Uploads sind in dieser Zeit nicht möglich. Dates könnt ihr weiter ansehen und bearbeiten.",
+      "retry": "Erneut versuchen"
     },
     "hint": {
       "none": "Erstelle einen gemeinsamen Bereich oder tritt mit einem Code bei.",
       "waiting": "Dein Bereich wartet noch auf die zweite Person.",
+      "deleting": "Euer Bereich wird gerade gelöscht. Einladen und Foto-Uploads sind vorübergehend nicht möglich.",
       "link": "Zum Bereich"
     },
     "notice": {
-      "left": "Du hast den Bereich verlassen."
+      "left": "Du hast den Bereich verlassen.",
+      "deleted": "Der Bereich wurde gelöscht.",
+      "deletionScheduled": "Die Löschung ist vorgemerkt. Sie wird abgeschlossen, sobald laufende Foto-Uploads fertig sind."
     }
   },
   "dates": {
@@ -265,6 +288,7 @@
     "upload": {
       "title": "Foto hinzufügen",
       "hint": "JPEG, PNG oder WebP bis 25 MB. Fotos werden verkleinert. Aufnahmeort und andere Zusatzdaten werden dabei entfernt.",
+      "blocked": "Foto-Uploads sind vorübergehend nicht möglich, weil euer Bereich gerade gelöscht wird.",
       "choose": "Foto auswählen",
       "camera": "Foto aufnehmen",
       "step": {

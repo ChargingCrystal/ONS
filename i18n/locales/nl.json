@@ -75,7 +75,8 @@
       "renewHint": "De oude code werkt dan meteen niet meer.",
       "noCode": "Er is op dit moment geen geldige uitnodigingscode.",
       "create": "Code maken",
-      "gotCode": "Heb je zelf een code gekregen? Verlaat dan eerst deze ruimte."
+      "gotCode": "Heb je zelf een code gekregen? Verlaat dan eerst deze ruimte.",
+      "blocked": "Uitnodigen is tijdelijk niet mogelijk, omdat de ruimte wordt verwijderd."
     },
     "members": {
       "title": "Leden",
@@ -94,17 +95,39 @@
       "open": "Ruimte verlaten",
       "title": "Deze ruimte verlaten?",
       "paired": "Je verliest de toegang tot jullie gedeelde dates en foto's. Ze worden niet verwijderd: ze blijven in de ruimte, en wie later meedoet, kan ze zien. Je opgeslagen locatie wordt verwijderd.",
-      "alone": "Je bent alleen in deze ruimte. Als je weggaat, kan niemand er meer in, jij ook niet. Dates en foto's worden niet verwijderd, maar zijn in de app niet meer bereikbaar. De uitnodigingscode werkt niet meer en je locatie wordt verwijderd.",
+      "alone": "Je bent alleen in deze ruimte. Als je weggaat, wordt de ruimte met alle dates, foto's en je locatie definitief verwijderd. Dit kan niet ongedaan worden gemaakt. Lopende foto-uploads kunnen dit tot twee uur vertragen.",
+      "deleting": "Deze ruimte wordt verwijderd. Als je nu weggaat, wordt de verwijdering afgerond: alle dates, foto's en locaties zijn dan voor jullie allebei definitief verwijderd. Lopende foto-uploads kunnen dit tot twee uur vertragen.",
       "confirm": "Ja, verlaten",
       "cancel": "Blijven"
+    },
+    "delete": {
+      "title": "Ruimte verwijderen",
+      "explanation": "Verwijdert de gedeelde ruimte met alles erin, voor jullie allebei.",
+      "open": "Ruimte verwijderen",
+      "dialogTitle": "Deze ruimte verwijderen?",
+      "consequences": "De ruimte wordt verwijderd met alle dates, foto's en opgeslagen locaties, voor jullie allebei. Dit kan niet ongedaan worden gemaakt. Lopende foto-uploads kunnen de verwijdering tot twee uur vertragen.",
+      "understood": "Ik begrijp dat alles wordt verwijderd en niet kan worden hersteld.",
+      "cancel": "Ruimte behouden",
+      "confirm": "Definitief verwijderen"
+    },
+    "deletion": {
+      "title": "Verwijdering gepland",
+      "explanation": "Jullie gedeelde ruimte wordt verwijderd zodra lopende foto-uploads klaar zijn.",
+      "retryAt": "Je kunt het opnieuw proberen vanaf {time}.",
+      "retryNow": "Je kunt de verwijdering nu afronden.",
+      "blocked": "Uitnodigen en foto-uploads zijn in de tussentijd niet mogelijk. Dates kun je gewoon bekijken en bewerken.",
+      "retry": "Opnieuw proberen"
     },
     "hint": {
       "none": "Maak een gedeelde ruimte aan of doe mee met een code.",
       "waiting": "Je ruimte wacht nog op je partner.",
+      "deleting": "Jullie ruimte wordt verwijderd. Uitnodigen en foto-uploads zijn tijdelijk niet mogelijk.",
       "link": "Naar de ruimte"
     },
     "notice": {
-      "left": "Je hebt de ruimte verlaten."
+      "left": "Je hebt de ruimte verlaten.",
+      "deleted": "De ruimte is verwijderd.",
+      "deletionScheduled": "De verwijdering is gepland. Ze wordt afgerond zodra lopende foto-uploads klaar zijn."
     }
   },
   "dates": {
@@ -265,6 +288,7 @@
     "upload": {
       "title": "Foto toevoegen",
       "hint": "JPEG, PNG of WebP tot 25 MB. Foto’s worden verkleind. De opnameplaats en andere extra gegevens worden daarbij verwijderd.",
+      "blocked": "Foto-uploads zijn tijdelijk niet mogelijk, omdat jullie ruimte wordt verwijderd.",
       "choose": "Foto kiezen",
       "camera": "Foto maken",
       "step": {

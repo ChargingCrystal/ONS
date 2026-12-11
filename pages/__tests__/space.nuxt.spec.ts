@@ -52,7 +52,12 @@ async function openWith(text: string) {
 
 const inOneHour = () => new Date(Date.now() + 60 * 60 * 1000).toISOString()
 const alertText = (page: Page) => page.find('[role="alert"]').text()
-const dialog = (page: Page) => page.get('dialog').element as HTMLDialogElement
+const LEAVE_TITLE = 'Bereich verlassen?'
+const DELETE_TITLE = 'Bereich löschen?'
+// There are two dialogs on the page. Each one is found by its title.
+const dialogWrapper = (page: Page, title = LEAVE_TITLE) =>
+  page.findAll('dialog').find(candidate => candidate.get('h2').text() === title)!
+const dialog = (page: Page, title = LEAVE_TITLE) => dialogWrapper(page, title).element as HTMLDialogElement
 const hasField = (page: Page, label: string) => page.findAll('label').some(candidate => candidate.text() === label)
 const hasButton = (page: Page, text: string) => page.findAll('button').some(candidate => candidate.text() === text)
 
@@ -336,7 +341,7 @@ describe('leaving', () => {
 
     await askToLeave(page)
 
-    const question = page.get('dialog').text()
+    const question = dialogWrapper(page).text()
     expect(question).toContain('Gelöscht werden sie nicht')
     expect(question).toContain('wer ihm später beitritt, kann sie sehen')
     expect(question).toContain('Standort wird entfernt')
@@ -349,7 +354,7 @@ describe('leaving', () => {
 
     await askToLeave(page)
 
-    const question = page.get('dialog').text()
+    const question = dialogWrapper(page).text()
     expect(question).toContain('Du bist allein in diesem Bereich.')
     expect(question).toContain('endgültig gelöscht')
     expect(question).not.toContain('Gelöscht werden sie nicht')
@@ -362,7 +367,7 @@ describe('leaving', () => {
 
     await askToLeave(page)
 
-    const question = page.get('dialog').text()
+    const question = dialogWrapper(page).text()
     expect(question).toContain('Dieser Bereich wird gerade gelöscht.')
     expect(question).toContain('endgültig gelöscht')
     expect(question).not.toContain('Gelöscht werden sie nicht')
@@ -401,7 +406,7 @@ describe('leaving', () => {
 
     await askToLeave(page)
 
-    expect(page.get('dialog').text()).toContain('Du bist allein in diesem Bereich.')
+    expect(dialogWrapper(page).text()).toContain('Du bist allein in diesem Bereich.')
   })
 
   test('does nothing when the person decides to stay', async () => {
@@ -462,7 +467,7 @@ describe('deleting the space', () => {
 
   async function askToDelete(page: Page) {
     await button(page, 'Bereich löschen').trigger('click')
-    await vi.waitFor(() => expect(dialog(page).open).toBe(true))
+    await vi.waitFor(() => expect(dialog(page, DELETE_TITLE).open).toBe(true))
   }
 
   async function confirmDeletion(page: Page) {
@@ -493,7 +498,7 @@ describe('deleting the space', () => {
 
     await askToDelete(page)
 
-    const question = page.get('dialog').text()
+    const question = dialogWrapper(page, DELETE_TITLE).text()
     expect(question).toContain('Dates, Fotos und gespeicherten Standorten')
     expect(question).toContain('für euch beide')
     expect(question).toContain('nicht rückgängig')
@@ -512,7 +517,7 @@ describe('deleting the space', () => {
     await flushPromises()
 
     expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
-    expect(dialog(page).open).toBe(true)
+    expect(dialog(page, DELETE_TITLE).open).toBe(true)
 
     await field(page, CHECKBOX).setValue(true)
 
@@ -525,7 +530,7 @@ describe('deleting the space', () => {
 
     await askToDelete(page)
 
-    await vi.waitFor(() => expect(document.activeElement).toBe(button(page, 'Abbrechen').element))
+    await vi.waitFor(() => expect(document.activeElement).toBe(button(page, 'Bereich behalten').element))
   })
 
   test('does nothing when the person cancels, and returns the focus', async () => {
@@ -534,10 +539,10 @@ describe('deleting the space', () => {
     await askToDelete(page)
     await field(page, CHECKBOX).setValue(true)
 
-    await button(page, 'Abbrechen').trigger('click')
+    await button(page, 'Bereich behalten').trigger('click')
     await flushPromises()
 
-    expect(dialog(page).open).toBe(false)
+    expect(dialog(page, DELETE_TITLE).open).toBe(false)
     expect(backend.requests['DELETE /api/space']).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(button(page, 'Bereich löschen').element)
   })
@@ -547,7 +552,7 @@ describe('deleting the space', () => {
     const page = await openWith('Ihr seid verbunden.')
     await askToDelete(page)
     await field(page, CHECKBOX).setValue(true)
-    await button(page, 'Abbrechen').trigger('click')
+    await button(page, 'Bereich behalten').trigger('click')
     await flushPromises()
 
     await askToDelete(page)
@@ -577,7 +582,7 @@ describe('deleting the space', () => {
     await confirmDeletion(page)
 
     await shows(page, 'Der Server hat gerade ein Problem')
-    expect(dialog(page).open).toBe(false)
+    expect(dialog(page, DELETE_TITLE).open).toBe(false)
     expect(page.text()).toContain('Ihr seid verbunden.')
     expect(hasButton(page, 'Bereich löschen')).toBe(true)
   })

@@ -1,12 +1,20 @@
 <script setup lang="ts">
 // Leaving the space, after a confirmation that says what really happens.
 const props = defineProps<{
-  // True if nobody stays behind.
-  alone: boolean
+  // 1 for the last person.
+  memberCount: number
 }>()
 
 const { t } = useI18n()
-const { leave, checkBeforeLeaving } = useSpace()
+const { leave, checkBeforeLeaving, deletionPending } = useSpace()
+
+// Leaving the last place, or leaving during a pending deletion, deletes the space.
+const warningKey = computed(() => {
+  if (leaveWarning({ memberCount: props.memberCount, deletionPending: deletionPending.value }) === 'shared') {
+    return 'space.leave.paired'
+  }
+  return deletionPending.value ? 'space.leave.deleting' : 'space.leave.alone'
+})
 
 const id = useId()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
@@ -85,7 +93,7 @@ async function confirm() {
           :id="`${id}-text`"
           class="mt-3"
         >
-          {{ props.alone ? t('space.leave.alone') : t('space.leave.paired') }}
+          {{ t(warningKey) }}
         </p>
         <div class="mt-4 flex flex-wrap justify-end gap-2">
           <!-- First and focused: the harmless choice. -->

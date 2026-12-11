@@ -280,6 +280,38 @@ function deletePhotoObject(path) {
   return pg.query("delete from storage.objects where bucket_id = 'gallery' and name = $1", [path])
 }
 
+test('photo upload cancellation is scoped to the uploader and prevents signing or confirming again', async () => {
+  await pairForRealtime()
+  const upload = await reservePhoto(100)
+  await storePhoto(upload.path, 100)
+
+  for (const index of [1, 2]) {
+    await login(index)
+    const result = await pg.query('select cancel_photo_upload($1) as path', [upload.uploadId])
+    assert.equal(result.rows[0].path, null)
+  }
+
+  await login(0)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await pg.query('select cancel_photo_upload($1) as path', [upload.uploadId])
+    assert.equal(result.rows[0].path, upload.path)
+  }
+  assert.equal((await pg.query('select may_upload_gallery_object($1) as allowed', [upload.path])).rows[0].allowed, false)
+  await assert.rejects(pg.query('select confirm_photo($1)', [upload.uploadId]), { code: 'PT404' })
+  assert.deepEqual((await pg.query('select name from storage.objects')).rows, [{ name: upload.path }])
+  await pg.exec('set role anon')
+  await assert.rejects(pg.query('select cancel_photo_upload($1)', [upload.uploadId]), { code: '42501' })
+})
+
+test('photo upload cancellation preserves an already confirmed photo', async () => {
+  await createPhotoSpace()
+  const upload = await uploadAndConfirmPhoto(100)
+  const result = await pg.query('select cancel_photo_upload($1) as path', [upload.uploadId])
+  assert.equal(result.rows[0].path, null)
+  assert.deepEqual((await pg.query('select id from photos')).rows, [{ id: upload.uploadId }])
+  assert.deepEqual((await pg.query('select name from storage.objects')).rows, [{ name: upload.path }])
+})
+
 async function expireUploadReservation(id) {
   await pg.exec('reset role')
   await pg.query(`

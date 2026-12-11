@@ -378,6 +378,28 @@ test('trims and saves a profile name', async () => {
   expect(JSON.parse(String(upstream.mock.calls[0][1].body))).toEqual({ display_name: 'Alex' })
 })
 
+test.each([
+  [{ lat: 52.51234, lon: 13.40567 }, { lat: 52.51, lon: 13.41 }],
+  [{ lat: 1.005, lon: -12.345 }, { lat: 1.01, lon: -12.35 }],
+  [{ lat: -89.999, lon: 179.999 }, { lat: -90, lon: 180 }],
+])('rounds location coordinates from %j to %j before saving', async (input, rounded) => {
+  const saved = { user_id: id, space_id: id, ...rounded }
+  upstream.mockResolvedValueOnce(Response.json(id))
+  upstream.mockResolvedValueOnce(Response.json(saved))
+
+  const response = await request('PUT', '/location', JSON.stringify(input))
+  expect(response.status).toBe(200)
+  expect(contract.savedLocationResponseSchema.parse(await response.json())).toEqual(saved)
+  expect(JSON.parse(String(upstream.mock.calls[1][1].body))).toEqual(rounded)
+})
+
+test.each([{ lat: 90.0001, lon: 0 }, { lat: 0, lon: -180.0001 }])(
+  'validates the original location ranges before rounding %j', async input => {
+    await expectError(await request('PUT', '/location', JSON.stringify(input)), 400, 'validation_failed')
+    expect(upstream).not.toHaveBeenCalled()
+  },
+)
+
 test('rejects blank profile names without querying Supabase', async () => {
   await expectError(await request('PUT', '/profile', '{"display_name":" "}'), 400, 'validation_failed')
   expect(upstream).not.toHaveBeenCalled()

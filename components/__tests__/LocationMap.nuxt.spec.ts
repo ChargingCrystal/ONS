@@ -24,8 +24,9 @@ beforeEach(async () => {
 
 type Props = { mine: typeof ann | null, partner: typeof ann | null, midpoint: typeof ann | null }
 
-async function show(props: Props) {
-  const wrapper = await mountSuspended(LocationMap, { props, attachTo: document.body })
+// The route decides the language, like in the app.
+async function show(props: Props, route = '/map') {
+  const wrapper = await mountSuspended(LocationMap, { props, route, attachTo: document.body })
   await vi.waitFor(() => expect(map.maps).toHaveLength(1))
   await flushPromises()
   return wrapper
@@ -185,9 +186,7 @@ describe('the text around the map', () => {
   })
 
   test('follows the language', async () => {
-    await useNuxtApp().$i18n.setLocale('en')
-
-    const wrapper = await show(both)
+    const wrapper = await show(both, '/en/map')
 
     expect(wrapper.get('h2').text()).toBe('Map')
     expect(wrapper.findAll('li').map(item => item.text()))
@@ -196,9 +195,7 @@ describe('the text around the map', () => {
   })
 
   test('is available in Dutch', async () => {
-    await useNuxtApp().$i18n.setLocale('nl')
-
-    const wrapper = await show(both)
+    const wrapper = await show(both, '/nl/map')
 
     expect(wrapper.get('h2').text()).toBe('Kaart')
     expect(map.zoomControls[0]!.zoomInTitle).toBeTruthy()

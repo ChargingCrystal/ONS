@@ -91,6 +91,9 @@
   /* 6. Sizes */
   /* Smallest comfortable touch target (44px) */
   --ons-size-touch: 2.75rem;
+  /* Height of the location map on small screens and on wide screens */
+  --ons-size-map: 20rem;
+  --ons-size-map-wide: 28rem;
   /* Height of the bottom navigation on small screens */
   --ons-size-nav: 3.5rem;
   /* Widest content column */

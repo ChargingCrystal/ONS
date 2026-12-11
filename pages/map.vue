@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// Both locations (F6): save the own one and see the distance and the midpoint.
-// The path is "/map" because the map view of F6 is still to come.
+// Both locations (F6): save the own one, see both on a map, and read the distance and the midpoint.
 const { t } = useI18n()
 const {
   status,
@@ -9,6 +8,8 @@ const {
   locating,
   hasMine,
   hasPartners,
+  myPlace,
+  partnerPlace,
   distanceKm,
   midpoint,
   load,
@@ -96,6 +97,14 @@ async function retry() {
       v-else-if="status === 'ready'"
       class="mt-4 flex flex-col gap-4"
     >
+      <!-- Nothing to show before the first place is saved, and Leaflet is not loaded then. -->
+      <LocationMap
+        v-if="myPlace || partnerPlace"
+        :mine="myPlace"
+        :partner="partnerPlace"
+        :midpoint="midpoint"
+      />
+
       <LocationSummary
         :has-mine="hasMine"
         :has-partners="hasPartners"

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DATE_CATEGORIES } from './date-categories'
+import { roundCoordinate } from './location-precision'
 
 const uuid = z.uuid()
 const timestamp = z.iso.datetime({ offset: true })
@@ -11,7 +12,6 @@ const coordinates = {
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
 }
-const coordinateFormatter = new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 2 })
 
 export const joinSpaceRequestSchema = z.strictObject({ code: invite })
 export const createDateRequestSchema = z.strictObject({
@@ -31,8 +31,8 @@ export const datesQuerySchema = z.object({
   offset,
 })
 export const updateLocationRequestSchema = z.strictObject(coordinates).transform(({ lat, lon }) => ({
-  lat: Number(coordinateFormatter.format(lat)),
-  lon: Number(coordinateFormatter.format(lon)),
+  lat: roundCoordinate(lat),
+  lon: roundCoordinate(lon),
 }))
 export const photosQuerySchema = z.object({ offset })
 export const photoParamsSchema = z.object({ name: uuid })

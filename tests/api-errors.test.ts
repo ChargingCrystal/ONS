@@ -65,8 +65,7 @@ beforeAll(async () => {
   router.post('/api/photos/upload-url', (await import('../server/api/photos/upload-url.post')).default)
   router.post('/api/photos/confirm', (await import('../server/api/photos/confirm.post')).default)
   router.use('/api/photos', (await import('../server/api/photos/index')).default)
-  router.delete('/api/photos/uploads/:uploadId', async event =>
-    (await import('../server/api/photos/uploads/[uploadId].delete')).default(event))
+  router.delete('/api/photos/uploads/:uploadId', (await import('../server/api/photos/uploads/[uploadId].delete')).default)
   router.delete('/api/photos/:name', (await import('../server/api/photos/[name].delete')).default)
   server = createServer(h3.toNodeListener(h3.createApp().use(router))).listen(0, '127.0.0.1')
   await once(server, 'listening')

@@ -5,7 +5,6 @@ import { toApiError } from './api-error'
 export function client(event: H3Event, access: 'authenticated' | 'anonymous' = 'authenticated') {
   const { supabaseUrl, supabaseKey } = useRuntimeConfig(event).public
   if (!supabaseUrl || !supabaseKey) {
-    console.error('Supabase runtime configuration is missing')
     throw toApiError('internal', 503)
   }
   const authorization = access === 'authenticated' ? getHeader(event, 'authorization') : undefined
@@ -58,7 +57,6 @@ export function result<T>(response: SupabaseResult<T>, operation?: 'createSpace'
     if (code === 'PT409') throw toApiError('quota_exceeded')
   }
 
-  console.error('Unexpected Supabase request failure', response.error)
   throw toApiError('internal', response.status === 503 || status === 503 || statusCode === '503' ? 503 : 500)
 }
 

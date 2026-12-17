@@ -2,7 +2,7 @@ import { getValidatedQuery, setResponseHeader } from 'h3'
 import { z } from 'zod'
 import { geocodeQuerySchema, geocodeResponseSchema } from '../../shared/api-contract'
 import { roundCoordinate } from '../../shared/location-precision'
-import { defineApiHandler, toApiError } from '../utils/api-error'
+import { defineApiHandler, logApiError, toApiError } from '../utils/api-error'
 import { client, result } from '../utils/backend'
 import { externalCacheKey, fetchExternalJson, readExternalCache, writeExternalCache } from '../utils/external-data'
 
@@ -55,7 +55,7 @@ export default defineApiHandler(async event => {
     try {
       result(await db.rpc('release_geocode_permit', { token: permit }))
     } catch (error) {
-      console.error('Could not release the geocoding permit', error)
+      logApiError(event, error)
     }
   }
 })

@@ -105,4 +105,4 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
 
 ### B11: External data for the map (F6)
 
-- **Planned** on `feat/external-data`. Use backend prompt P10 to agree on place search and weather at the shared midpoint.
+- **In progress** on `feat/external-data`. Backend prompt P10 covers Nominatim place search and Open-Meteo current weather at each member's saved location.

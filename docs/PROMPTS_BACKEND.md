@@ -266,15 +266,13 @@ Report: The channel/table names the frontend should subscribe to. Then run promp
 ```text
 Read AGENTS.md and docs/BACKLOG.md first. Use branch feat/external-data for backlog item B11.
 
-Propose a backend plan for place search by name and a weather forecast at the shared midpoint. Present the plan and wait for approval before implementation.
+Post the API contract before implementation. Write and run failing tests in their own commit first.
 
-1. Recommend providers and verify their current pricing, quotas, attribution, and permitted request patterns. Propose the API routes, response fields, forecast horizon, language handling, and stable error codes. Show how to respect provider limits on Vercel.
-2. Keep provider calls in Nitro. Use the existing bearer-token flow. Read saved locations through Supabase RLS, reuse the midpoint calculation, and send each provider only the inputs needed for the request.
-3. Use bounded Zod validation and request timeouts. Define results for an empty search, missing partner locations, and an unavailable provider. Keep existing map and location requests usable when providers are unavailable.
-4. Write failing tests first. Cover valid and invalid input, unauthenticated access, no results, missing partner locations, upstream timeouts, rate limits, and malformed responses. Use mocked provider responses in CI.
-5. After implementation, run npm test and npm run build. Run H1 with the shared schemas and types, the README API contract, example requests and responses, and the integration notes for the frontend owner.
-
-The frontend owner handles the map UI from the agreed API contract.
+1. Add authenticated GET /api/geocode?q= using Nominatim jsonv2 with limit=5, an Ons User-Agent, a 24-hour cache, and at most one upstream request per second globally. Use explicit search submission and round results with shared/location-precision.ts. Return up to five {label, lat, lon} results. A busy local permit returns 429 rate_limited with Retry-After.
+2. Add authenticated GET /api/weather using Open-Meteo current temperature in Celsius and WMO weather code. Return {members: [{userId, weather}]} in slot order for the caller's space. Look up both members' saved rounded locations through RLS. Use weather: null for missing locations, an empty members array for unpaired callers, and a ten-minute cache.
+3. Use request timeouts for both providers. Map upstream HTTP errors, timeouts, and invalid responses to 502 upstream_unavailable. Keep the dashboard independent of weather.
+4. Test successes, timeouts, upstream 429, malformed responses, cache hits, and visibility across spaces. Mock provider fetches and test the database isolation and global permit with PGlite.
+5. Add the schemas and types to shared/api-contract.ts. Run H1 and document Nominatim's usage policy and Open-Meteo's non-commercial free endpoint in the README's External data section. Run npm test and npm run build.
 ```
 
 ---

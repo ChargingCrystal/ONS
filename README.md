@@ -2,6 +2,8 @@
 
 Ons is a Nuxt 3 app with a Nitro API and Supabase Postgres, Auth, and private Storage. The API forwards the signed-in user's token to Supabase, where row-level security controls data access.
 
+The [ER diagram](docs/ER_DIAGRAM.md) documents the database tables, keys, relationships, and access rules.
+
 ## Local setup
 
 Install Node 22.12 or later, Docker, and the Supabase CLI. From the repository root, run:

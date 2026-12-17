@@ -1,6 +1,9 @@
 <script setup lang="ts">
-// The shared date list (F4): add dates, mark them as done and delete them.
+// The shared date list (F4, F5): add dates, mark them as done and delete them.
+// Phones show cards; from tablet width on it is a table with search and sorting.
 const { t } = useI18n()
+const table = useMediaQuery(TABLE_QUERY)
+const sort = ref(DEFAULT_SORT)
 const {
   status,
   dates,
@@ -10,17 +13,30 @@ const {
   moreError,
   notice,
   category,
+  statusFilter,
+  search,
+  filtersActive,
   filtering,
   filterError,
   load,
   filterBy,
+  filterByStatus,
+  searchFor,
+  resetFilters,
   loadMore,
   create,
   toggle,
   remove,
   isPending,
   refresh,
-} = useDates()
+} = useDates({ table })
+
+// How many dates the table found. Without any date and filter the empty text says enough.
+const hitCount = computed(() => {
+  const settled = !filtering.value && !filterError.value
+  const worthSaying = dates.value.length > 0 || filtersActive.value
+  return table.value && settled && worthSaying ? t('dates.table.hits', dates.value.length) : ''
+})
 
 // Shows the partner's changes to somebody who comes back to the tab, and as soon as they happen.
 useRefreshOnReturn(refresh)
@@ -60,6 +76,12 @@ async function retry() {
 
 async function retryFilter() {
   await filterBy(category.value)
+  await keepFocus()
+}
+
+// The reset button disappears with the empty result.
+async function resetAndKeepFocus() {
+  await resetFilters()
   await keepFocus()
 }
 
@@ -152,7 +174,17 @@ watch(() => dates.value.map(date => date.id), (ids, previous) => {
         >
           {{ t('dates.list') }}
         </h2>
+        <DateTableFilters
+          v-if="table"
+          :category="category"
+          :status="statusFilter"
+          :search="search"
+          @category="filterBy"
+          @status="filterByStatus"
+          @search="searchFor"
+        />
         <DateCategoryFilter
+          v-else
           :model-value="category"
           @update:model-value="filterBy"
         />
@@ -163,6 +195,12 @@ watch(() => dates.value.map(date => date.id), (ids, previous) => {
           :class="{ 'rounded-md border border-field bg-surface p-4': notice }"
         >
           {{ filtering ? t('dates.loading') : notice ? t(notice) : '' }}
+        </p>
+        <p
+          role="status"
+          class="text-sm text-muted empty:sr-only"
+        >
+          {{ hitCount }}
         </p>
 
         <div
@@ -183,16 +221,41 @@ watch(() => dates.value.map(date => date.id), (ids, previous) => {
             {{ t('dates.retry') }}
           </button>
         </div>
-        <p
-          v-else-if="dates.length === 0 && !hasMore && !filtering"
-          class="text-muted"
-        >
-          {{ category ? t('dates.emptyFiltered') : t('dates.empty') }}
-        </p>
-        <!-- One column on phones, two from the "md" breakpoint on. -->
+        <template v-else-if="dates.length === 0 && !hasMore">
+          <!-- While the next answer is on the way, nothing is claimed. -->
+          <template v-if="!filtering">
+            <div
+              v-if="table && filtersActive"
+              class="flex flex-col items-start gap-3"
+            >
+              <p class="text-muted">{{ t('dates.table.noHits') }}</p>
+              <button
+                type="button"
+                class="min-h-touch rounded-md border border-field bg-surface px-4 font-strong"
+                @click="resetAndKeepFocus"
+              >
+                {{ t('dates.table.reset') }}
+              </button>
+            </div>
+            <p
+              v-else
+              class="text-muted"
+            >
+              {{ category ? t('dates.emptyFiltered') : t('dates.empty') }}
+            </p>
+          </template>
+        </template>
+        <DateTable
+          v-else-if="table"
+          v-model:sort="sort"
+          :dates="dates"
+          :is-pending="isPending"
+          :toggle="toggle"
+          :remove="removeAndKeepFocus"
+        />
         <ul
           v-else
-          class="grid gap-4 md:grid-cols-2"
+          class="flex flex-col gap-4"
         >
           <li
             v-for="date in dates"

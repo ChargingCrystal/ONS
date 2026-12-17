@@ -43,6 +43,9 @@ jobs:
       - run: npm --prefix tests/e2e exec -- playwright install --with-deps chromium
       - run: npm run build
       - name: Run Playwright against disposable Supabase
+        env:
+          # Keep the disposable database off the default host port, which can be occupied on CI runners.
+          SUPABASE_DB_PORT: '55432'
         shell: bash
         run: |
           set -euo pipefail

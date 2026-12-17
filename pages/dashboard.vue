@@ -102,28 +102,29 @@ const categoryRows = computed(() => categoryTotals(data.value?.categoriesByMonth
         </NuxtLinkLocale>
       </div>
 
-      <!-- One column on phones, two from the "md" breakpoint on. -->
-      <div
-        v-else
-        class="grid items-start gap-4 md:grid-cols-2"
-      >
-        <div class="min-w-0 rounded-lg border border-line bg-surface p-4">
-          <BarChart
-            :caption="t('dashboard.charts.months')"
-            :label-heading="t('dashboard.charts.month')"
-            :value-heading="t('dashboard.charts.count')"
-            :rows="monthRows"
-          />
+      <template v-else>
+        <!-- One column on phones, two from the "md" breakpoint on. -->
+        <div class="grid items-start gap-4 md:grid-cols-2">
+          <div class="min-w-0 rounded-lg border border-line bg-surface p-4">
+            <BarChart
+              :caption="t('dashboard.charts.months')"
+              :label-heading="t('dashboard.charts.month')"
+              :value-heading="t('dashboard.charts.count')"
+              :rows="monthRows"
+            />
+          </div>
+          <div class="min-w-0 rounded-lg border border-line bg-surface p-4">
+            <BarChart
+              :caption="t('dashboard.charts.categories')"
+              :label-heading="t('dashboard.charts.category')"
+              :value-heading="t('dashboard.charts.count')"
+              :rows="categoryRows"
+            />
+          </div>
         </div>
-        <div class="min-w-0 rounded-lg border border-line bg-surface p-4">
-          <BarChart
-            :caption="t('dashboard.charts.categories')"
-            :label-heading="t('dashboard.charts.category')"
-            :value-heading="t('dashboard.charts.count')"
-            :rows="categoryRows"
-          />
-        </div>
-      </div>
+
+        <StatisticsPanel :data="data" />
+      </template>
     </div>
   </section>
 </template>

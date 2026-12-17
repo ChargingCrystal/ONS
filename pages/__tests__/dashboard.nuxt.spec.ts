@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { RouterLink } from 'vue-router'
 import { formatMeetingTime } from '../../composables/dateRules'
-import { aDashboard, fakeDashboardApi, monthsOf2026, withMeeting } from '../../composables/__tests__/fake-dashboard-api'
+import { aDashboard, fakeDashboardApi, meetingMonthsOf2026, monthsOf2026, withMeeting } from '../../composables/__tests__/fake-dashboard-api'
 import { createFakeAuth } from '../../composables/__tests__/fake-auth'
 import { ANN, BEN, CODE, fakeSpaceApi, member, spaceOf } from '../../composables/__tests__/fake-space-api'
 import { button } from '../../composables/__tests__/form-helpers'
@@ -66,13 +66,22 @@ const links = (page: Page) => page.findAll('a').map(link => link.attributes('hre
 const alerts = (page: Page) => page.findAll('[role="alert"]').map(alert => alert.text())
 const headings = (page: Page) => page.findAll('h2').map(heading => heading.text())
 
-// The rows of the chart with this caption, as "name value".
-function chart(page: Page, caption: string) {
+function tableOf(page: Page, caption: string) {
   const table = page.findAll('table').find(candidate => candidate.get('caption').text() === caption)
   if (!table) {
     throw new Error(`There is no chart "${caption}"`)
   }
-  return table.findAll('tbody tr').map(row => `${row.get('th').text()} ${row.get('td').text()}`)
+  return table
+}
+
+// The rows of the chart with this caption, as "name value".
+function chart(page: Page, caption: string) {
+  return tableOf(page, caption).findAll('tbody tr').map(row => `${row.get('th').text()} ${row.get('td').text()}`)
+}
+
+// The rows of a chart with several value columns, as "name value value".
+function seriesRows(page: Page, caption: string) {
+  return tableOf(page, caption).findAll('tbody tr').map(row => row.findAll('th, td').map(cell => cell.text()).join(' '))
 }
 
 const MONTHS = 'Neu angelegte Dates pro Monat'
@@ -250,7 +259,7 @@ describe('the charts', () => {
   test('are tables with column names, so that they can be read aloud', async () => {
     const page = await openPair(filled())
 
-    const columns = page.findAll('table').map(table => table.findAll('thead th').map(cell => cell.text()))
+    const columns = [MONTHS, CATEGORIES].map(caption => tableOf(page, caption).findAll('thead th').map(cell => cell.text()))
     expect(columns).toEqual([['Monat', 'Anzahl'], ['Kategorie', 'Anzahl']])
     expect(page.findAll('tbody th').every(cell => cell.attributes('scope') === 'row')).toBe(true)
   })
@@ -273,6 +282,126 @@ describe('the charts', () => {
 
     expect(chart(page, CATEGORIES)).toEqual(['Spaziergang 2'])
     expect(page.text()).not.toContain('Noch keine Dates.')
+  })
+})
+
+describe('the statistics', () => {
+  const TREND = 'Dates im Verlauf'
+  const TOGETHER = 'Gemeinsame Tage pro Monat'
+
+  const busy = (changes: Partial<ReturnType<typeof aDashboard>> = {}) => aDashboard({
+    categoriesByMonth: [{ month: '2026-11', category: 'movie', total: 7 }],
+    datesByMonth: monthsOf2026({ '2026-10': 1, '2026-11': 6 }),
+    meetingDaysByMonth: meetingMonthsOf2026({ '2026-10': 2, '2026-11': 3 }),
+    averageDaysBetweenMeetings: 18.5,
+    ...changes,
+  })
+
+  test('show the dates per month and added up over the twelve months', async () => {
+    const page = await openPair(busy())
+
+    expect(headings(page)).toContain('Statistik')
+    const rows = seriesRows(page, TREND)
+    expect(rows).toHaveLength(12)
+    expect(rows[0]).toBe('Jan. 2026 0 0')
+    expect(rows.slice(9)).toEqual(['Okt. 2026 1 1', 'Nov. 2026 6 7', 'Dez. 2026 0 7'])
+    expect(tableOf(page, TREND).findAll('thead th').map(cell => cell.text())).toEqual(['Monat', 'Pro Monat', 'Insgesamt'])
+  })
+
+  test('sum them up in a sentence', async () => {
+    const page = await openPair(busy())
+
+    expect(page.text()).toContain('Neue Dates von Jan. 2026 bis Dez. 2026: 7. Die meisten wurden im Nov. 2026 angelegt (6).')
+  })
+
+  test('draw the line chart as a picture that screen readers skip', async () => {
+    const page = await openPair(busy())
+
+    expect(page.findAll('svg[aria-hidden="true"]').length).toBeGreaterThan(0)
+    expect(page.findAll('svg path[d^="M"]')).toHaveLength(2)
+  })
+
+  test('show the days together per month', async () => {
+    const page = await openPair(busy())
+
+    const rows = chart(page, TOGETHER)
+    expect(rows).toHaveLength(12)
+    expect(rows.slice(9, 11)).toEqual(['Okt. 2026 2', 'Nov. 2026 3'])
+    expect(tableOf(page, TOGETHER).findAll('thead th').map(cell => cell.text())).toEqual(['Monat', 'Tage'])
+  })
+
+  test('show the average time between meetings in whole days', async () => {
+    const page = await openPair(busy())
+
+    expect(page.text()).toContain('Abstand zwischen Treffen')
+    expect(page.text()).toContain('Im Schnitt 19 Tage')
+  })
+
+  test('say "1 Tag" for a single day', async () => {
+    const page = await openPair(busy({ averageDaysBetweenMeetings: 1.2 }))
+
+    expect(page.text()).toContain('Im Schnitt 1 Tag')
+    expect(page.text()).not.toContain('1 Tage')
+  })
+
+  test('explain friendly why there is no average yet', async () => {
+    const page = await openPair(busy({ averageDaysBetweenMeetings: null }))
+
+    expect(page.text()).toContain('Sobald ihr euch an zwei verschiedenen Tagen getroffen habt')
+    expect(page.text()).not.toContain('Im Schnitt')
+    expect(page.text()).not.toContain('NaN')
+  })
+
+  test('say so when no date was added in the twelve months', async () => {
+    const page = await openPair(aDashboard({
+      categoriesByMonth: [{ month: '2025-01', category: 'walk', total: 2 }],
+    }))
+
+    expect(page.text()).toContain('In den letzten zwölf Monaten wurden keine Dates angelegt.')
+    expect(page.text()).toContain('In den letzten zwölf Monaten gab es noch keinen gemeinsamen Tag.')
+    expect(page.findAll('table').map(table => table.get('caption').text())).not.toContain(TREND)
+    expect(page.findAll('table').map(table => table.get('caption').text())).not.toContain(TOGETHER)
+  })
+
+  test('are not there without any date, where the empty hint is enough', async () => {
+    const page = await openPair()
+
+    expect(headings(page)).not.toContain('Statistik')
+    expect(page.text()).not.toContain('Dates im Verlauf')
+  })
+
+  test('are not there while loading or after a failure', async () => {
+    dashboard.failLoading()
+    const page = await openPair(busy())
+
+    expect(page.text()).not.toContain('Statistik')
+    expect(page.text()).not.toContain('Im Schnitt')
+  })
+
+  test('follow the chosen language', async () => {
+    const page = await openPair(busy())
+
+    await useNuxtApp().$i18n.setLocale('en')
+    await flushPromises()
+
+    expect(seriesRows(page, 'Dates over time')[10]).toBe('Nov 2026 6 7')
+    expect(page.text()).toContain('On average 19 days')
+
+    await useNuxtApp().$i18n.setLocale('nl')
+    await flushPromises()
+
+    expect(seriesRows(page, 'Dates in de tijd')[10]).toBe('nov 2026 6 7')
+    expect(chart(page, 'Dagen samen per maand')[10]).toBe('nov 2026 3')
+    expect(page.text()).toContain('Gemiddeld 19 dagen')
+  })
+
+  test('are renewed with the next answer', async () => {
+    const page = await openPair(busy())
+    dashboard.answer = busy({ averageDaysBetweenMeetings: 4 })
+
+    await useLiveStore().dispatch('dates.changed')
+
+    await vi.waitFor(() => expect(page.text()).toContain('Im Schnitt 4 Tage'))
   })
 })
 

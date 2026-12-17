@@ -696,10 +696,11 @@ describe('filtering by category', () => {
 // The table view (F5) searches and filters by status, and needs every matching date:
 // the API does not say how many there are, and it cannot sort "next first".
 describe('as a table', () => {
-  const table = ref(true)
+  // A new one for each test: lists of earlier tests would follow a shared one.
+  let table = ref(true)
 
   beforeEach(() => {
-    table.value = true
+    table = ref(true)
   })
 
   async function loadedTable() {

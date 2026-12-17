@@ -25,6 +25,7 @@ Copy-paste prompts for the backend developer. Work through them **in order**; ea
 | P7 | Dashboard trend | B7 | Chart requirement |
 | P8 | Health check and keep-alive | B6 | Supabase Free pauses when idle |
 | P9 | Realtime publication | B8 | Live updates |
+| P10 | Geocoding and weather | B11 | Find places and check weather for a possible meeting point |
 | H1 | Publish contract change | - | After every API change |
 | H2 | Handle a frontend request | - | When the frontend asks |
 | H3 | Integration check | - | Before each milestone |
@@ -258,6 +259,22 @@ Process:
 Done when: publication is migrated and isolation is verified.
 
 Report: The channel/table names the frontend should subscribe to. Then run prompt H1.
+```
+
+## P10 - Geocoding and weather for the map (F6)
+
+```text
+Read AGENTS.md and docs/BACKLOG.md first. Use branch feat/external-data for backlog item B11.
+
+Propose a backend plan for place search by name and a weather forecast at the shared midpoint. Present the plan and wait for approval before implementation.
+
+1. Recommend providers and verify their current pricing, quotas, attribution, and permitted request patterns. Propose the API routes, response fields, forecast horizon, language handling, and stable error codes. Show how to respect provider limits on Vercel.
+2. Keep provider calls in Nitro. Use the existing bearer-token flow. Read saved locations through Supabase RLS, reuse the midpoint calculation, and send each provider only the inputs needed for the request.
+3. Use bounded Zod validation and request timeouts. Define results for an empty search, missing partner locations, and an unavailable provider. Keep existing map and location requests usable when providers are unavailable.
+4. Write failing tests first. Cover valid and invalid input, unauthenticated access, no results, missing partner locations, upstream timeouts, rate limits, and malformed responses. Use mocked provider responses in CI.
+5. After implementation, run npm test and npm run build. Run H1 with the shared schemas and types, the README API contract, example requests and responses, and the integration notes for the frontend owner.
+
+The frontend owner handles the map UI from the agreed API contract.
 ```
 
 ---

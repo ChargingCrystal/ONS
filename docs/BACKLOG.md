@@ -102,3 +102,7 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
 ### B10: Readability
 - Add Prettier and an `.editorconfig`; reformat the dense one-liners (`package.json`, SQL, ternary chains) and add short comments.
 - Fix the broken tables in `Lastenheft_Ons.md`.
+
+### B11: External data for the map (F6)
+
+- **Planned** on `feat/external-data`. Use backend prompt P10 to agree on place search and weather at the shared midpoint.

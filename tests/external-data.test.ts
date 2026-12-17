@@ -16,6 +16,7 @@ const members = [
 ]
 let savedLocations: { user_id: string, slot: number, lat: number | null, lon: number | null }[] = members
 let permitAvailable = true
+let permitReleaseStatus = 204
 let handle: ReturnType<typeof toWebHandler>
 
 beforeAll(async () => {
@@ -37,7 +38,9 @@ beforeAll(async () => {
         cache.set(key, args.response_data)
         return new Response(null, { status: 204 })
       case '/rest/v1/rpc/acquire_geocode_permit': return Response.json(permitAvailable ? lease : null)
-      case '/rest/v1/rpc/release_geocode_permit': return new Response(null, { status: 204 })
+      case '/rest/v1/rpc/release_geocode_permit': return permitReleaseStatus === 204
+        ? new Response(null, { status: 204 })
+        : Response.json({ code: 'XX000', message: privateMessage }, { status: permitReleaseStatus })
       case '/rest/v1/rpc/weather_members': return Response.json(savedLocations)
       default: throw new Error(`Unexpected Supabase request to ${url.pathname}`)
     }
@@ -54,6 +57,7 @@ beforeEach(() => {
   cache.clear()
   savedLocations = members
   permitAvailable = true
+  permitReleaseStatus = 204
 })
 
 afterAll(() => vi.unstubAllGlobals())
@@ -92,6 +96,24 @@ test('uses cached empty geocoding results even while the global permit is busy',
   permitAvailable = false
   expect(await (await request('/geocode?q=unknown')).json()).toEqual({ results: [] })
   expect(provider).toHaveBeenCalledTimes(1)
+})
+
+test('logs a failed geocoding permit release safely and preserves the successful response', async () => {
+  permitReleaseStatus = 503
+  provider.mockResolvedValueOnce(Response.json([]))
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const response = await request('/geocode?q=private-place')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ results: [] })
+    expect(log).toHaveBeenCalledTimes(1)
+    const [line] = log.mock.calls[0]
+    expect(JSON.parse(line)).toMatchObject({ code: 'internal', statusCode: 503, route: '/api/geocode' })
+    expect(line).not.toContain(privateMessage)
+    expect(line).not.toContain('private-place')
+  } finally {
+    log.mockRestore()
+  }
 })
 
 test('returns a retry hint for a geocoding miss when the global permit is busy', async () => {

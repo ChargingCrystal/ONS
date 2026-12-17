@@ -1,4 +1,5 @@
-import { createError, defineEventHandler, isError, type EventHandler, type EventHandlerRequest } from 'h3'
+import { randomUUID } from 'node:crypto'
+import { createError, defineEventHandler, isError, sanitizeStatusCode, type EventHandler, type EventHandlerRequest, type H3Event } from 'h3'
 import { apiErrorCodeSchema, type ApiErrorCode } from '../../shared/api-errors'
 
 const errorDetails = {
@@ -19,21 +20,41 @@ export function toApiError(code: ApiErrorCode, statusCode = errorDetails[code].s
   return createError({ ...errorDetails[code], statusCode, data: { code } })
 }
 
+function apiFailure(error: unknown) {
+  if (!isError(error)) return undefined
+  const code = apiErrorCodeSchema.safeParse(error.data?.code)
+  if (!code.success) return undefined
+  return { code: code.data, statusCode: sanitizeStatusCode(error.statusCode, 500) }
+}
+
+export function logApiError(event: H3Event, error: unknown) {
+  const failure = apiFailure(error) ?? { code: 'internal', statusCode: 500 }
+  const requestId = event.context.onsLogRequestId ??= randomUUID()
+  console.error(JSON.stringify({
+    code: failure.code,
+    statusCode: failure.statusCode,
+    route: event.context.matchedRoute?.path ?? null,
+    timestamp: new Date().toISOString(),
+    requestId,
+  }))
+}
+
 export function defineApiHandler<Response>(handler: EventHandler<EventHandlerRequest, Response>) {
   return defineEventHandler(async event => {
     try {
       return await handler(event)
     } catch (error) {
-      if (isError(error)) {
-        if (apiErrorCodeSchema.safeParse(error.data?.code).success) {
-          throw error
-        }
-        if (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415) {
-          throw toApiError('validation_failed', error.statusCode)
-        }
+      const failure = apiFailure(error)
+      if (failure) {
+        if (failure.code === 'internal') logApiError(event, error)
+        throw error
       }
-      console.error('Unexpected API handler failure', error)
-      throw toApiError('internal')
+      if (isError(error) && (error.statusCode === 400 || error.statusCode === 413 || error.statusCode === 415)) {
+        throw toApiError('validation_failed', error.statusCode)
+      }
+      const internalError = toApiError('internal')
+      logApiError(event, internalError)
+      throw internalError
     }
   })
 }

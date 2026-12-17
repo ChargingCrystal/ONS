@@ -15,6 +15,8 @@ const apiMessages: Record<ApiErrorCode | 'quota_exceeded', string> = {
   quota_exceeded: 'errors.api.quotaExceeded',
   validation_failed: 'errors.api.validationFailed',
   unauthorized: 'errors.api.unauthorized',
+  rate_limited: 'errors.api.rateLimited',
+  upstream_unavailable: 'errors.api.upstreamUnavailable',
   internal: 'errors.api.internal',
 }
 

@@ -926,4 +926,18 @@ describe('the table view', () => {
     expect(page.findAll('thead th').map(cell => cell.text().replace(/[▲▼↕]/g, '').trim())).toEqual(columns)
     expect(page.text()).toContain(hits)
   })
+
+  // With only two plural forms vue-i18n would take the singular for zero.
+  test.each([
+    ['en', '0 results'],
+    ['nl', '0 resultaten'],
+  ] as const)('uses the plural for no hits (%s)', async (locale, hits) => {
+    const page = await openTable()
+    await useNuxtApp().$i18n.setLocale(locale)
+    await flushPromises()
+
+    await page.get('input[type="search"]').setValue('nirgends')
+
+    await shows(page, hits)
+  })
 })

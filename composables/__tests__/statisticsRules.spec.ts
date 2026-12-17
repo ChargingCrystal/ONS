@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
+  axisLabelIndexes,
   linePath,
   monthlySeries,
   monthName,
@@ -110,6 +111,19 @@ describe('the points of a line', () => {
   test('make a path from the first point to the last', () => {
     expect(linePath([{ x: 10, y: 120 }, { x: 60, y: 70.5 }])).toBe('M10 120 L60 70.5')
     expect(linePath([])).toBe('')
+  })
+})
+
+describe('the months that get a name on the axis', () => {
+  // Every second month, counted back from the newest, so that the names fit on a phone.
+  test.each([
+    [12, [1, 3, 5, 7, 9, 11]],
+    [5, [0, 2, 4]],
+    [2, [1]],
+    [1, [0]],
+    [0, []],
+  ])('out of %d points are %j', (count, indexes) => {
+    expect(axisLabelIndexes(count)).toEqual(indexes)
   })
 })
 

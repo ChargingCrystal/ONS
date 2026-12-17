@@ -56,11 +56,13 @@ describe('LineChart as a picture', () => {
     expect(wrapper.get('table').element.closest('[aria-hidden="true"]')).toBeNull()
   })
 
-  test('names the months below the lines', async () => {
+  // Every second month, counted back from the newest. The table has all of them.
+  test('names every second month below the lines, ending with the newest', async () => {
     const wrapper = await chart()
 
     const axis = wrapper.findAll('svg text').map(text => text.text())
-    expect(axis).toEqual(expect.arrayContaining(['Okt.', 'Nov.', 'Dez.']))
+    expect(axis).toEqual(expect.arrayContaining(['Okt.', 'Dez.']))
+    expect(axis).not.toContain('Nov.')
   })
 
   test('has a value axis that reaches the largest value, and shows the final total', async () => {

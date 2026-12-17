@@ -1,5 +1,7 @@
+import type { Ref } from 'vue'
 import type { CreateDateRequest, DateResponse, DatesResponse } from '../shared/api-contract'
 import type { DateCategory } from '../shared/date-categories'
+import { datesQuery, hasActiveFilters, matchesFilters, type DateFilters } from './datesTableRules'
 
 // How many dates the API returns at most in one answer.
 export const DATES_PAGE_SIZE = 50
@@ -23,9 +25,12 @@ export interface DateOutcome {
   hidden?: boolean
 }
 
-// The shared date list (F4). Each caller gets its own list.
-//   const { status, dates, load, create } = useDates()
-export function useDates() {
+// The shared date list (F4, F5). Each caller gets its own list.
+//   const { status, dates, load, create } = useDates({ table: useMediaQuery(TABLE_QUERY) })
+// "table" is true while the dates are shown as a table. A table has a search and a status filter,
+// and it needs every matching date: the API does not say how many there are, and it cannot sort
+// "next first". Cards load one page after the other and are filtered by category only.
+export function useDates(options: { table?: Readonly<Ref<boolean>> } = {}) {
   const api = useApi()
   const space = useSpace()
 
@@ -39,8 +44,16 @@ export function useDates() {
   // About a date that has disappeared from the list.
   const notice = ref<string>()
 
-  // The chosen category. Undefined shows all of them.
+  // The chosen filters. Undefined shows all categories or statuses.
   const category = ref<DateCategory>()
+  const statusFilter = ref<DateResponse['status']>()
+  const search = ref('')
+  const table = computed(() => options.table?.value ?? false)
+  // Cards have no search and no status filter, so these only count for the table.
+  const activeFilters = computed<DateFilters>(() => (table.value
+    ? { category: category.value, status: statusFilter.value, search: search.value }
+    : { category: category.value, search: '' }))
+  const filtersActive = computed(() => hasActiveFilters(activeFilters.value))
   // True while the list for a new choice is on the way.
   const filtering = ref(false)
   const filterError = ref<string>()
@@ -55,8 +68,7 @@ export function useDates() {
   let changes = 0
 
   function fetchPage(offset: number) {
-    // An undefined category is left out of the request.
-    return api<DatesResponse>('/api/dates', { query: { offset, category: category.value } })
+    return api<DatesResponse>('/api/dates', { query: { offset, ...datesQuery(activeFilters.value) } })
   }
 
   function codeOf(error: unknown) {
@@ -83,15 +95,33 @@ export function useDates() {
     return messageKey ? { ok: false, messageKey } : { ok: false }
   }
 
-  // A first page replaces everything that was there before.
-  function show(page: DatesResponse) {
+  // The first pages, as many as asked for. The last short page ends the list.
+  async function fetchPages(count: number) {
+    const found = new Map<string, DateResponse>()
+    let hasNext = true
+    for (let page = 0; page < count && hasNext; page += 1) {
+      const rows = await fetchPage(page * DATES_PAGE_SIZE)
+      // A date that moved to the next page between two requests appears only once.
+      rows.forEach(date => found.set(date.id, date))
+      hasNext = rows.length === DATES_PAGE_SIZE
+    }
+    return { rows: [...found.values()], hasNext }
+  }
+
+  // What a new list starts with.
+  function fetchFirst() {
+    return fetchPages(table.value ? Number.POSITIVE_INFINITY : 1)
+  }
+
+  // A first answer replaces everything that was there before.
+  function show({ rows, hasNext }: Awaited<ReturnType<typeof fetchPages>>) {
     removed.clear()
-    dates.value = page
-    hasMore.value = page.length === DATES_PAGE_SIZE
+    dates.value = rows
+    hasMore.value = hasNext
     status.value = 'ready'
   }
 
-  // Loads the first page.
+  // Loads the list from the start.
   async function load() {
     newest += 1
     const mine = newest
@@ -104,9 +134,9 @@ export function useDates() {
     // Without a space the list is simply empty, so the space is asked as well.
     const [, answer] = await Promise.all([
       space.refresh(),
-      fetchPage(0).then(
-        page => ({ page, error: undefined }),
-        (error: unknown) => ({ page: undefined, error }),
+      fetchFirst().then(
+        found => ({ found, error: undefined }),
+        (error: unknown) => ({ found: undefined, error }),
       ),
     ])
     if (mine !== newest) {
@@ -117,7 +147,7 @@ export function useDates() {
       showNoSpace()
       return
     }
-    if (!answer.page) {
+    if (!answer.found) {
       const messageKey = messageFor(answer.error)
       if (messageKey) {
         loadError.value = messageKey
@@ -125,21 +155,20 @@ export function useDates() {
       }
       return
     }
-    show(answer.page)
+    show(answer.found)
   }
 
-  // Shows one category, or all of them. The page stays on screen meanwhile.
-  async function filterBy(next: DateCategory | undefined) {
-    category.value = next
+  // Loads the list for the filters as they are now. The page stays on screen meanwhile.
+  async function applyFilters() {
     newest += 1
     const mine = newest
     filtering.value = true
     filterError.value = undefined
     moreError.value = undefined
     try {
-      const page = await fetchPage(0)
+      const found = await fetchFirst()
       if (mine === newest) {
-        show(page)
+        show(found)
       }
     }
     catch (error) {
@@ -157,18 +186,43 @@ export function useDates() {
     }
   }
 
-  // The first pages, as many as asked for. The last short page ends the list.
-  async function fetchPages(count: number) {
-    const found = new Map<string, DateResponse>()
-    let hasNext = true
-    for (let page = 0; page < count && hasNext; page += 1) {
-      const rows = await fetchPage(page * DATES_PAGE_SIZE)
-      // A date that moved to the next page between two requests appears only once.
-      rows.forEach(date => found.set(date.id, date))
-      hasNext = rows.length === DATES_PAGE_SIZE
-    }
-    return { rows: [...found.values()], hasNext }
+  // Shows one category, or all of them.
+  function filterBy(next: DateCategory | undefined) {
+    category.value = next
+    return applyFilters()
   }
+
+  // Shows planned or done dates, or both.
+  function filterByStatus(next: DateResponse['status'] | undefined) {
+    statusFilter.value = next
+    return applyFilters()
+  }
+
+  // Shows the dates with this text in their title.
+  async function searchFor(term: string) {
+    if (term === search.value) {
+      return
+    }
+    search.value = term
+    await applyFilters()
+  }
+
+  function resetFilters() {
+    category.value = undefined
+    statusFilter.value = undefined
+    search.value = ''
+    return applyFilters()
+  }
+
+  // The screen got narrower or wider: the other view needs other dates.
+  watch(table, () => {
+    if (status.value === 'loading') {
+      load()
+    }
+    else if (status.value === 'ready') {
+      applyFilters()
+    }
+  })
 
   // Reads the list again without leaving the screen, for somebody who comes back.
   // If it fails, what is on screen stays.
@@ -178,7 +232,8 @@ export function useDates() {
     }
     const mine = newest
     const before = changes
-    const pageCount = Math.max(1, Math.ceil(dates.value.length / DATES_PAGE_SIZE))
+    const shownPages = Math.max(1, Math.ceil(dates.value.length / DATES_PAGE_SIZE))
+    const pageCount = table.value ? Number.POSITIVE_INFINITY : shownPages
 
     const [, answer] = await Promise.all([
       space.refresh(),
@@ -261,7 +316,7 @@ export function useDates() {
     try {
       const created = await api<DateResponse>('/api/dates', { method: 'POST', body })
       changes += 1
-      if (category.value && created.category !== category.value) {
+      if (!matchesFilters(created, activeFilters.value)) {
         return { ok: true, hidden: true }
       }
       // The list shows the newest date first. A refresh may have brought it already.
@@ -299,7 +354,13 @@ export function useDates() {
       try {
         const updated = await api<DateResponse>(`/api/dates/${date.id}`, { method: 'PATCH', body: { status: next } })
         changes += 1
-        dates.value = dates.value.map(known => (known.id === updated.id ? updated : known))
+        if (matchesFilters(updated, activeFilters.value)) {
+          dates.value = dates.value.map(known => (known.id === updated.id ? updated : known))
+        }
+        else {
+          dates.value = dates.value.filter(known => known.id !== updated.id)
+          notice.value = 'dates.hiddenByFilter'
+        }
         return { ok: true }
       }
       catch (error) {
@@ -339,10 +400,16 @@ export function useDates() {
     moreError,
     notice,
     category,
+    statusFilter,
+    search,
+    filtersActive,
     filtering,
     filterError,
     load,
     filterBy,
+    filterByStatus,
+    searchFor,
+    resetFilters,
     loadMore,
     refresh,
     create,

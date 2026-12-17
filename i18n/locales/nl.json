@@ -178,6 +178,21 @@
     "filter": {
       "label": "Filteren op categorie",
       "all": "Alle categorieën"
+    },
+    "hiddenByFilter": "Het filter verbergt deze date nu.",
+    "search": {
+      "label": "Zoeken op titel"
+    },
+    "statusFilter": {
+      "label": "Filteren op status",
+      "all": "Alle"
+    },
+    "table": {
+      "status": "Status",
+      "actions": "Acties",
+      "hits": "{n} resultaten | {n} resultaat | {n} resultaten",
+      "noHits": "Geen resultaten.",
+      "reset": "Filters wissen"
     }
   },
   "dashboard": {

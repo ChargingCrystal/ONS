@@ -178,6 +178,21 @@
     "filter": {
       "label": "Nach Kategorie filtern",
       "all": "Alle Kategorien"
+    },
+    "hiddenByFilter": "Der Filter blendet dieses Date jetzt aus.",
+    "search": {
+      "label": "Titel suchen"
+    },
+    "statusFilter": {
+      "label": "Nach Status filtern",
+      "all": "Alle"
+    },
+    "table": {
+      "status": "Status",
+      "actions": "Aktionen",
+      "hits": "{n} Treffer | {n} Treffer | {n} Treffer",
+      "noHits": "Keine Treffer.",
+      "reset": "Filter zurücksetzen"
     }
   },
   "dashboard": {

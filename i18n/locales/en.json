@@ -178,6 +178,21 @@
     "filter": {
       "label": "Filter by category",
       "all": "All categories"
+    },
+    "hiddenByFilter": "The filter now hides this date.",
+    "search": {
+      "label": "Search titles"
+    },
+    "statusFilter": {
+      "label": "Filter by status",
+      "all": "All"
+    },
+    "table": {
+      "status": "Status",
+      "actions": "Actions",
+      "hits": "{n} results | {n} result | {n} results",
+      "noHits": "No matches.",
+      "reset": "Reset filters"
     }
   },
   "dashboard": {

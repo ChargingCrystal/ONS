@@ -142,7 +142,10 @@ export function fakeDatesApi() {
       const query = getQuery(event)
       backend.requests.list(query)
       return answer('list', () => {
-        const matching = rows.filter(date => !query.category || date.category === query.category)
+        const term = String(query.q ?? '').toLowerCase()
+        const matching = rows.filter(date => (!query.category || date.category === query.category)
+          && (!query.status || date.status === query.status)
+          && date.title.toLowerCase().includes(term))
         const offset = Number(query.offset ?? 0)
         return matching.slice(offset, offset + 50)
       })

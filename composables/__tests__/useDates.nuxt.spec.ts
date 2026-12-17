@@ -1,5 +1,6 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ref } from 'vue'
 import { useDates, type NewDate } from '../useDates'
 import { createFakeAuth } from './fake-auth'
 import { aDate, dateId, fakeDatesApi } from './fake-dates-api'
@@ -689,6 +690,165 @@ describe('filtering by category', () => {
     await expect(list.create(movieNight)).resolves.toEqual({ ok: true, hidden: true })
 
     expect(list.dates.value).toEqual([])
+  })
+})
+
+// The table view (F5) searches and filters by status, and needs every matching date:
+// the API does not say how many there are, and it cannot sort "next first".
+describe('as a table', () => {
+  // A new one for each test: lists of earlier tests would follow a shared one.
+  let table = ref(true)
+
+  beforeEach(() => {
+    table = ref(true)
+  })
+
+  async function loadedTable() {
+    const list = useDates({ table })
+    await list.load()
+    return list
+  }
+
+  const mixed = () => [
+    aDate(1, { title: 'Picknick', category: 'walk' }),
+    aDate(2, { title: 'Kinoabend', status: 'done' }),
+    aDate(3, { title: 'Kino unter Sternen' }),
+  ]
+
+  test('loads every page', async () => {
+    dates.seedMany(120)
+
+    const list = await loadedTable()
+
+    expect(list.dates.value).toHaveLength(120)
+    expect(list.hasMore.value).toBe(false)
+    expect(dates.requests.list.mock.calls.map(([query]) => query.offset)).toEqual(['0', '50', '100'])
+  })
+
+  test('filters by status through the API', async () => {
+    dates.seed(mixed())
+    const list = await loadedTable()
+
+    await list.filterByStatus('done')
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0', status: 'done' })
+    expect(titles(list)).toEqual(['Kinoabend'])
+  })
+
+  test('searches through the API, together with category and status', async () => {
+    dates.seed(mixed())
+    const list = await loadedTable()
+
+    await list.filterBy('movie')
+    await list.filterByStatus('planned')
+    await list.searchFor('kino')
+
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0', category: 'movie', status: 'planned', q: 'kino' })
+    expect(titles(list)).toEqual(['Kino unter Sternen'])
+    expect(list.filtersActive.value).toBe(true)
+  })
+
+  test('does not ask again for the same search', async () => {
+    const list = await loadedTable()
+    await list.searchFor('kino')
+    dates.requests.list.mockClear()
+
+    await list.searchFor('kino')
+
+    expect(dates.requests.list).not.toHaveBeenCalled()
+  })
+
+  test('resets all filters with one request', async () => {
+    dates.seed(mixed())
+    const list = await loadedTable()
+    await list.filterBy('walk')
+    await list.filterByStatus('done')
+    await list.searchFor('zoo')
+    dates.requests.list.mockClear()
+
+    await list.resetFilters()
+
+    expect(dates.requests.list.mock.calls).toEqual([[{ offset: '0' }]])
+    expect(list.dates.value).toHaveLength(3)
+    expect(list.filtersActive.value).toBe(false)
+    expect([list.category.value, list.statusFilter.value, list.search.value]).toEqual([undefined, undefined, ''])
+  })
+
+  test('takes a date out that no longer fits after marking it, and says so', async () => {
+    dates.seed([aDate(1)])
+    const list = await loadedTable()
+    await list.filterByStatus('planned')
+
+    await expect(list.toggle(list.dates.value[0]!)).resolves.toEqual({ ok: true })
+
+    expect(list.dates.value).toEqual([])
+    expect(list.notice.value).toBe('dates.hiddenByFilter')
+  })
+
+  test('says when the search hides a new date', async () => {
+    const list = await loadedTable()
+    await list.searchFor('zoo')
+
+    await expect(list.create(movieNight)).resolves.toEqual({ ok: true, hidden: true })
+
+    expect(list.dates.value).toEqual([])
+  })
+
+  test('refreshes every page with the same filters', async () => {
+    dates.seedMany(60)
+    const list = await loadedTable()
+    await list.searchFor('date')
+    dates.add(aDate(61))
+    dates.requests.list.mockClear()
+
+    await list.refresh()
+
+    expect(dates.requests.list.mock.calls).toEqual([[{ offset: '0', q: 'date' }], [{ offset: '50', q: 'date' }]])
+    expect(list.dates.value).toHaveLength(61)
+  })
+
+  // Phones show cards, which have neither a search nor a status filter.
+  test('keeps only the category on a narrow screen and brings the rest back on a wide one', async () => {
+    dates.seed(mixed())
+    const list = await loadedTable()
+    await list.filterByStatus('done')
+    await list.searchFor('kino')
+
+    table.value = false
+    await vi.waitFor(() => expect(list.dates.value).toHaveLength(3))
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0' })
+    expect(list.filtersActive.value).toBe(false)
+
+    table.value = true
+    await vi.waitFor(() => expect(titles(list)).toEqual(['Kinoabend']))
+    expect(dates.requests.list).toHaveBeenLastCalledWith({ offset: '0', status: 'done', q: 'kino' })
+  })
+
+  test('loads the rest when a phone view gets wide', async () => {
+    dates.seedMany(60)
+    table.value = false
+    const list = await loadedTable()
+    expect(list.dates.value).toHaveLength(50)
+
+    table.value = true
+
+    await vi.waitFor(() => expect(list.dates.value).toHaveLength(60))
+  })
+
+  test('still finishes loading when the screen changes meanwhile', async () => {
+    dates.seedMany(60)
+    table.value = false
+    const release = dates.holdNext('list')
+    const list = useDates({ table })
+    const loading = list.load()
+    await vi.waitFor(() => expect(dates.requests.list).toHaveBeenCalledTimes(1))
+
+    table.value = true
+    release()
+    await loading
+
+    await vi.waitFor(() => expect(list.status.value).toBe('ready'))
+    await vi.waitFor(() => expect(list.dates.value).toHaveLength(60))
   })
 })
 

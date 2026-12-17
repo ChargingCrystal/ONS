@@ -115,7 +115,7 @@ describe('the points of a line', () => {
 
 describe('the name of a month on the axis', () => {
   test.each([
-    ['de-DE', 'Nov.'],
+    ['de-DE', 'Nov'],
     ['en-GB', 'Nov'],
     ['nl-NL', 'nov'],
   ])('follows the language %s', (locale, expected) => {

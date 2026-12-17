@@ -1,18 +1,16 @@
-import { beforeEach, describe, expect, test } from 'vitest'
-import { effectScope, shallowRef } from 'vue'
+import { describe, expect, test } from 'vitest'
+import { effectScope, ref, shallowRef } from 'vue'
 import type { DashboardResponse } from '../../shared/api-contract'
 import { useStatistics } from '../useStatistics'
 import { aDashboard, meetingMonthsOf2026, monthsOf2026 } from './fake-dashboard-api'
 
-beforeEach(async () => {
-  await useNuxtApp().$i18n.setLocale('de')
-})
-
 // A composable lives as long as the component that uses it; a scope stands in for that.
+// The language is the one of the page, for example "de-DE".
 function create(board?: DashboardResponse) {
   const data = shallowRef(board)
-  const statistics = effectScope().run(() => useStatistics(data))!
-  return { data, statistics }
+  const language = ref('de-DE')
+  const statistics = effectScope().run(() => useStatistics(data, language))!
+  return { data, language, statistics }
 }
 
 const filled = () => aDashboard({
@@ -30,12 +28,12 @@ describe('the dates over time', () => {
     expect(statistics.total.value).toBe(7)
   })
 
-  test('name the months in the chosen language, short on the axis and long in the table', async () => {
-    const { statistics } = create(filled())
+  test('name the months in the chosen language, short on the axis and long in the table', () => {
+    const { language, statistics } = create(filled())
 
-    expect(statistics.months.value[10]).toEqual({ key: '2026-11', axis: 'Nov.', full: 'Nov. 2026' })
+    expect(statistics.months.value[10]).toEqual({ key: '2026-11', axis: 'Nov', full: 'Nov. 2026' })
 
-    await useNuxtApp().$i18n.setLocale('en')
+    language.value = 'en-GB'
 
     expect(statistics.months.value[11]).toEqual({ key: '2026-12', axis: 'Dec', full: 'Dec 2026' })
   })

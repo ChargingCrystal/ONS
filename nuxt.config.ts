@@ -39,5 +39,5 @@ export default defineNuxtConfig({
     '/en': { ssr: true },
     '/nl': { ssr: true },
   },
-  runtimeConfig: { public: { supabaseUrl: '', supabaseKey: '' } }
+  runtimeConfig: { nominatimSearchUrl: '', public: { supabaseUrl: '', supabaseKey: '' } }
 })

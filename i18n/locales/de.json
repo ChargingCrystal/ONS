@@ -363,6 +363,8 @@
       "quotaExceeded": "Der Speicher für eure gemeinsamen Fotos ist voll (50 MB pro Paar). Lösche ein Foto, um Platz zu schaffen.",
       "validationFailed": "Bitte prüfe deine Eingaben.",
       "unauthorized": "Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
+      "rateLimited": "Zu viele Anfragen. Bitte warte einen Moment.",
+      "upstreamUnavailable": "Der Dienst ist gerade nicht erreichbar. Bitte versuch es später noch einmal.",
       "internal": "Der Server hat gerade ein Problem. Bitte versuche es später erneut."
     },
     "auth": {

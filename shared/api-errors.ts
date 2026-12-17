@@ -9,6 +9,8 @@ export const apiErrorCodeSchema = z.enum([
   'quota_exceeded',
   'validation_failed',
   'unauthorized',
+  'rate_limited',
+  'upstream_unavailable',
   'internal',
 ])
 

@@ -202,8 +202,10 @@ The API surface is documented in the table in `README.md`. Do not duplicate it h
   but a human reads the diff. Merge only when CI is green and you can explain the change.
 - Reference the requirement ID in the PR description when relevant (e.g. `F3`).
 - Only one open PR may add a migration at a time. The backend dev assigns migration numbers.
-- Develop against the local Supabase (`supabase start`). The cloud project is production: never run
-  `supabase db push` against it from a feature branch. Migrations reach it from `main` only, run by the backend dev.
+- Develop against the local Supabase (`supabase start`). For a production rollout, the backend dev uses the
+  final reviewed PR revision with green CI. Confirm the linked project and check that `supabase db push --dry-run`
+  lists exactly the approved migrations. Apply them with `supabase db push` and verify the remote migration list
+  before merging the PR into `main`. The migration must support the production app already serving traffic.
 
 ## Where to look
 

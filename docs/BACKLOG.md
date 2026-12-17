@@ -103,3 +103,7 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
 ### B10: Readability
 - Add Prettier and an `.editorconfig`; reformat the dense one-liners (`package.json`, SQL, ternary chains) and add short comments.
 - Fix the broken tables in `Lastenheft_Ons.md`.
+
+### B11: External data for the map (F6)
+
+- **In progress** on `feat/external-data`. Backend prompt P10 covers Nominatim place search and Open-Meteo current weather at each member's saved location.

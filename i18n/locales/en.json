@@ -363,6 +363,8 @@
       "quotaExceeded": "The storage for your shared photos is full (50 MB per couple). Delete a photo to free up space.",
       "validationFailed": "Please check what you entered.",
       "unauthorized": "Your session has ended. Please sign in again.",
+      "rateLimited": "Too many requests. Please wait a moment.",
+      "upstreamUnavailable": "The service is temporarily unavailable. Please try again later.",
       "internal": "The server has a problem right now. Please try again later."
     },
     "auth": {

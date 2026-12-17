@@ -10,6 +10,8 @@ const errorDetails = {
   quota_exceeded: { statusCode: 409, statusMessage: 'Photo quota exceeded' },
   validation_failed: { statusCode: 400, statusMessage: 'Validation failed' },
   unauthorized: { statusCode: 401, statusMessage: 'Unauthorized' },
+  rate_limited: { statusCode: 429, statusMessage: 'Too many requests' },
+  upstream_unavailable: { statusCode: 502, statusMessage: 'External data unavailable' },
   internal: { statusCode: 500, statusMessage: 'Internal server error' },
 } satisfies Record<ApiErrorCode, { statusCode: number; statusMessage: string }>
 

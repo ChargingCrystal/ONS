@@ -203,6 +203,27 @@
       "categories": "Dates per categorie",
       "category": "Categorie",
       "count": "Aantal"
+    },
+    "statistics": {
+      "title": "Statistieken",
+      "trend": {
+        "title": "Dates in de tijd",
+        "monthly": "Per maand",
+        "cumulative": "Totaal",
+        "summary": "Nieuwe dates van {from} tot {to}: {total}. De meeste zijn toegevoegd in {peak} ({count}).",
+        "empty": "In de afgelopen twaalf maanden zijn geen dates toegevoegd."
+      },
+      "together": {
+        "title": "Dagen samen per maand",
+        "days": "Dagen",
+        "empty": "In de afgelopen twaalf maanden was er nog geen dag samen."
+      },
+      "average": {
+        "title": "Tijd tussen ontmoetingen",
+        "days": "{n} dag | {n} dagen",
+        "value": "Gemiddeld {time}",
+        "none": "Zodra jullie elkaar op twee verschillende dagen hebben ontmoet, verschijnt hier de gemiddelde tijd ertussen."
+      }
     }
   },
   "location": {

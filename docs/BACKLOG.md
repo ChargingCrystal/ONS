@@ -96,7 +96,8 @@ Review findings and follow-up work. Update each entry when its PR merges and rec
   The live Storage workflow also exercises space deletion on a disposable Supabase stack (PR #26).
 - **CI:** `Test and build` runs the full suite and the build for pull requests. [PR #41](https://github.com/ChargingCrystal/ONS/pull/41)
   adds push checks on `main`. Enable required CI and automatic deletion of merged branches after a green push run.
-- **Open:** add a small Playwright suite for authentication, pairing, creating a date, and uploading a photo.
+- **Playwright:** the smoke suite covers registration, pairing, a shared date, and photo upload. The
+  `fix/playwright-supabase-port` branch addresses the database port collision in the manual `main` run.
 - **Open:** update `Lastenheft_Ons.md` section 12 after team agreement.
 
 ### B10: Readability

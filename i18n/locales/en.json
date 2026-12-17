@@ -203,6 +203,27 @@
       "categories": "Dates by category",
       "category": "Category",
       "count": "Number"
+    },
+    "statistics": {
+      "title": "Statistics",
+      "trend": {
+        "title": "Dates over time",
+        "monthly": "Per month",
+        "cumulative": "Cumulative",
+        "summary": "New dates from {from} to {to}: {total}. Most were added in {peak} ({count}).",
+        "empty": "No dates were added in the last twelve months."
+      },
+      "together": {
+        "title": "Days together per month",
+        "days": "Days",
+        "empty": "There was no day together in the last twelve months."
+      },
+      "average": {
+        "title": "Time between meetings",
+        "days": "{n} day | {n} days",
+        "value": "On average {time}",
+        "none": "Once you have met on two different days, the average time between meetings appears here."
+      }
     }
   },
   "location": {

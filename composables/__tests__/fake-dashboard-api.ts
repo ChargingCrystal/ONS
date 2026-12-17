@@ -17,6 +17,11 @@ export function monthsOf2026(totals: Record<string, number> = {}) {
   })
 }
 
+// The same twelve months with a count of days together instead of a total.
+export function meetingMonthsOf2026(meetingDays: Record<string, number> = {}) {
+  return monthsOf2026().map(({ month }) => ({ month, meetingDays: meetingDays[month] ?? 0 }))
+}
+
 // What the API sends to a couple without any dates.
 export function aDashboard(changes: Partial<DashboardResponse> = {}): DashboardResponse {
   return {
@@ -24,6 +29,8 @@ export function aDashboard(changes: Partial<DashboardResponse> = {}): DashboardR
     nextMeeting: null,
     categoriesByMonth: [],
     datesByMonth: monthsOf2026(),
+    meetingDaysByMonth: meetingMonthsOf2026(),
+    averageDaysBetweenMeetings: null,
     ...changes,
   }
 }

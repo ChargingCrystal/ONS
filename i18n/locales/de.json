@@ -203,6 +203,27 @@
       "categories": "Dates nach Kategorie",
       "category": "Kategorie",
       "count": "Anzahl"
+    },
+    "statistics": {
+      "title": "Statistik",
+      "trend": {
+        "title": "Dates im Verlauf",
+        "monthly": "Pro Monat",
+        "cumulative": "Insgesamt",
+        "summary": "Neue Dates von {from} bis {to}: {total}. Die meisten wurden im {peak} angelegt ({count}).",
+        "empty": "In den letzten zwölf Monaten wurden keine Dates angelegt."
+      },
+      "together": {
+        "title": "Gemeinsame Tage pro Monat",
+        "days": "Tage",
+        "empty": "In den letzten zwölf Monaten gab es noch keinen gemeinsamen Tag."
+      },
+      "average": {
+        "title": "Abstand zwischen Treffen",
+        "days": "{n} Tag | {n} Tage",
+        "value": "Im Schnitt {time}",
+        "none": "Sobald ihr euch an zwei verschiedenen Tagen getroffen habt, erscheint hier der durchschnittliche Abstand."
+      }
     }
   },
   "location": {

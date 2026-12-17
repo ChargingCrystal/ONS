@@ -40,18 +40,9 @@ Own product idea, reusable beyond the mandatory university framework: "Ons" – 
 
 **Database:** Supabase Postgres (free tier, incl. Auth/Storage/Realtime) as the primary solution.
 
-### Rough data model draft (ER, simplified)
+### Data model (ER)
 
-```mermaid
-erDiagram
-    USER ||--o{ COUPLE_MEMBER : is
-    COUPLE ||--o{ COUPLE_MEMBER : has
-    COUPLE ||--o{ DATE_IDEA : plans
-    COUPLE ||--o{ PHOTO : shares
-    USER ||--o{ PHOTO : uploads
-    DATE_IDEA }o--|| CATEGORY : belongs_to
-    USER ||--o| LOCATION : has
-```
+The [ER diagram](ER_DIAGRAM.md) shows the database schema maintained by the Supabase migrations.
 
 **Authentication:** Classic login + at least one social login provider. Recommendation: nuxt-auth-utils or Lucia (open source, no vendor lock-in, well-suited for a student project) instead of a paid enterprise solution.
 

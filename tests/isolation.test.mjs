@@ -124,6 +124,71 @@ async function assertBroadcast(event, recipients, payload) {
   await assertBroadcasts({ event, recipients, payload })
 }
 
+test('weather membership returns only the current space with rounded saved locations in slot order', async () => {
+  await pairForRealtime()
+  await pg.query('insert into locations(lat, lon) values (52.5162, 13.3777)')
+  await login(2)
+  await pg.query('insert into locations(lat, lon) values (40, 30)')
+  assert.deepEqual((await pg.query('select * from weather_members()')).rows, [
+    { user_id: users[2].id, slot: 1, lat: 40, lon: 30 },
+  ])
+  await login(1)
+  assert.deepEqual((await pg.query('select * from weather_members()')).rows, [
+    { user_id: users[0].id, slot: 1, lat: 52.52, lon: 13.38 },
+    { user_id: users[1].id, slot: 2, lat: null, lon: null },
+  ])
+  await pg.query('select leave_space()')
+  assert.deepEqual((await pg.query('select * from weather_members()')).rows, [])
+  await pg.exec('set role anon')
+  await assert.rejects(pg.query('select * from weather_members()'), { code: '42501' })
+})
+
+test('external cache entries are caller-scoped and expire after 24 hours or ten minutes', async () => {
+  await pairForRealtime()
+  const key = 'a'.repeat(64)
+  const data = { results: [] }
+  const read = provider => pg.query('select read_external_data_cache($1, $2) as data', [provider, key])
+  const write = provider => pg.query('select write_external_data_cache($1, $2, $3)', [provider, key, data])
+  await write('geocode')
+  await write('weather')
+  assert.deepEqual((await read('geocode')).rows, [{ data }])
+  await login(2)
+  assert.deepEqual((await read('geocode')).rows, [{ data: null }])
+  assert.deepEqual((await read('weather')).rows, [{ data: null }])
+  await assert.rejects(pg.query('select * from ons_external.cache'), { code: '42501' })
+  await pg.exec('set role anon')
+  await assert.rejects(read('geocode'), { code: '42501' })
+  await pg.exec('reset role')
+  const { rows } = await pg.query(`
+    select provider, extract(epoch from (expires_at - created_at))::int as ttl
+    from ons_external.cache order by provider
+  `)
+  assert.deepEqual(rows, [{ provider: 'geocode', ttl: 86400 }, { provider: 'weather', ttl: 600 }])
+  await pg.exec("update ons_external.cache set expires_at = clock_timestamp() - interval '1 second'; set role authenticated")
+  await login(0)
+  assert.deepEqual((await read('geocode')).rows, [{ data: null }])
+  assert.deepEqual((await read('weather')).rows, [{ data: null }])
+})
+
+test('the geocoding permit is global, protected from other callers, and blocks dispatch during cooldown', async () => {
+  await pairForRealtime()
+  const acquire = async () => (await pg.query('select acquire_geocode_permit() as lease')).rows[0].lease
+  const lease = await acquire()
+  assert.match(lease, /^[0-9a-f-]{36}$/)
+  await login(2)
+  assert.equal(await acquire(), null)
+  await pg.query('select release_geocode_permit($1)', [lease])
+  assert.equal(await acquire(), null)
+  await login(0)
+  await pg.query('select release_geocode_permit($1)', [lease])
+  assert.equal(await acquire(), null)
+  await pg.exec("reset role; update ons_external.geocode_gate set blocked_until = clock_timestamp() - interval '1 second'; set role authenticated")
+  await login(2)
+  assert.notEqual(await acquire(), null)
+  await pg.exec('set role anon')
+  await assert.rejects(acquire(), { code: '42501' })
+})
+
 test('Realtime grants only owner access to private Broadcast topics and denies client sends', async () => {
   await migrate()
   await pg.exec('reset role')

@@ -378,6 +378,8 @@
       "quotaExceeded": "De opslag voor jullie gedeelde foto's is vol (50 MB per stel). Verwijder een foto om ruimte vrij te maken.",
       "validationFailed": "Controleer je invoer.",
       "unauthorized": "Je sessie is verlopen. Log opnieuw in.",
+      "rateLimited": "Te veel verzoeken. Wacht even.",
+      "upstreamUnavailable": "De dienst is tijdelijk niet bereikbaar. Probeer het later opnieuw.",
       "internal": "De server heeft nu een probleem. Probeer het later opnieuw."
     },
     "auth": {

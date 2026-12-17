@@ -12,13 +12,9 @@ Start with a reviewed commit on `main`, a GitHub account with access to the repo
 
 ## 2. Apply migrations
 
-The backend owner runs these commands from a clean, up-to-date `main` checkout. Set `PROJECT_REF` to the ref copied from the intended dashboard project. Confirm that the terminal names the same target before applying anything. The database password belongs in the CLI prompt when requested.
-
-For the rollout of `007`, use the final reviewed PR revision so the database function is deployed before the endpoint reaches `main`. Follow the [database health rollout](../README.md#database-health-and-keep-alive) for that revision.
+For initial setup, the backend owner uses a clean, up-to-date `main` checkout. For each production migration PR, use the final reviewed revision with green CI. The migration must support the production app already serving traffic. Set `PROJECT_REF` to the ref copied from the intended dashboard project and verify the target shown by the CLI. Enter the database password at the CLI prompt if requested.
 
 ```bash
-git switch main
-git pull --ff-only origin main
 supabase --version
 supabase login
 PROJECT_REF='replace-with-the-Supabase-project-ref'
@@ -27,14 +23,14 @@ supabase migration list --remote
 supabase db push --dry-run --remote
 ```
 
-Read the dry run. A fresh project should show all checked-in migrations in order, starting with `001_couple_planner.sql`, `002_private_gallery.sql`, and `003_date_categories.sql`. If the target or migration history is unexpected, resolve it before proceeding. After approving the push, apply exactly the reviewed migrations and check the result.
+Read the dry run. A fresh project should show all checked-in migrations in order, starting with `001_couple_planner.sql`, `002_private_gallery.sql`, and `003_date_categories.sql`. For a production rollout, the dry run must list exactly the migrations approved in the PR. Resolve any unexpected target or migration history before applying the migrations.
 
 ```bash
 supabase db push --remote
 supabase migration list --remote
 ```
 
-All checked-in versions should now appear in the remote column. In Supabase, check **Table Editor → public** for `spaces`, `members`, `dates`, and `locations`, then **Storage → Buckets** for the private `gallery` bucket. Keep schema changes in migrations and leave seed data out of production. These examples use the Supabase CLI v3 remote flags. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/cli-workflows#pushing-to-a-remote-project)
+Verify the applied migrations in the remote column before merging the PR into `main`. After Vercel deploys `main`, smoke-test the affected API routes. For initial setup, check **Table Editor → public** for `spaces`, `members`, `dates`, and `locations`, then **Storage → Buckets** for the private `gallery` bucket. Keep schema changes in migrations and leave seed data out of production. These examples use the Supabase CLI v3 remote flags. [Supabase migration workflow](https://supabase.com/docs/guides/local-development/cli-workflows#pushing-to-a-remote-project)
 
 ## 3. Import the app into Vercel
 
@@ -63,7 +59,7 @@ All checked-in versions should now appear in the remote column. In Supabase, che
 
 ## 4. Create and verify the Preview
 
-1. Use an existing non-production branch with the desired revision, or create a `deploy-preview` branch from the reviewed `main` commit in GitHub using the branch picker and **Create branch**. This branch is for Vercel builds. Hosted migrations are still applied from `main`.
+1. Use an existing non-production branch with the desired revision, or create a `deploy-preview` branch from the reviewed `main` commit in GitHub using the branch picker and **Create branch**. Follow [Apply migrations](#2-apply-migrations) for the production rollout.
 2. In Vercel, open **Project → Deployments**. If branch integration already built it, select that deployment. Otherwise select **Create Deployment**, enter the branch ref, and select **Create Deployment**. Confirm the deployment says **Preview**, references the intended branch and commit, and reaches **Ready**. [Deployments from Git refs](https://vercel.com/docs/git#creating-a-deployment-from-a-git-reference)
 3. Configure both Supabase variables for **Preview** using an isolated Supabase project with test data and the reviewed migrations. Redeploy, open **Visit**, and append `/api/health` to the HTTPS URL. Expect HTTP `200` with `{"status":"ok"}`. Use the commit-specific deployment URL to record a reproducible result. If Vercel Authentication protects the Preview, open it in a browser logged into an authorized Vercel account and check the status in the Network panel. For an accessible Preview, the equivalent command is:
 

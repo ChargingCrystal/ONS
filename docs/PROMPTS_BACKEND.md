@@ -25,6 +25,7 @@ Copy-paste prompts for the backend developer. Work through them **in order**; ea
 | P7 | Dashboard trend | B7 | Chart requirement |
 | P8 | Health check and keep-alive | B6 | Supabase Free pauses when idle |
 | P9 | Realtime publication | B8 | Live updates |
+| P10 | Geocoding and weather | B11 | Find places and check weather for a possible meeting point |
 | H1 | Publish contract change | - | After every API change |
 | H2 | Handle a frontend request | - | When the frontend asks |
 | H3 | Integration check | - | Before each milestone |
@@ -258,6 +259,20 @@ Process:
 Done when: publication is migrated and isolation is verified.
 
 Report: The channel/table names the frontend should subscribe to. Then run prompt H1.
+```
+
+## P10 - Geocoding and weather for the map (F6)
+
+```text
+Read AGENTS.md and docs/BACKLOG.md first. Use branch feat/external-data for backlog item B11.
+
+Post the API contract before implementation. Write and run failing tests in their own commit first.
+
+1. Add authenticated GET /api/geocode?q= using Nominatim jsonv2 with limit=5, an Ons User-Agent, a 24-hour cache, and at most one upstream request per second globally. Use explicit search submission and round results with shared/location-precision.ts. Return up to five {label, lat, lon} results. A busy local permit returns 429 rate_limited with Retry-After.
+2. Add authenticated GET /api/weather using Open-Meteo current temperature in Celsius and WMO weather code. Return {members: [{userId, weather}]} in slot order for the caller's space. Look up both members' saved rounded locations through RLS. Use weather: null for missing locations, an empty members array for unpaired callers, and a ten-minute cache.
+3. Use request timeouts for both providers. Map upstream HTTP errors, timeouts, and invalid responses to 502 upstream_unavailable. Keep the dashboard independent of weather.
+4. Test successes, timeouts, upstream 429, malformed responses, cache hits, and visibility across spaces. Mock provider fetches and test the database isolation and global permit with PGlite.
+5. Add the schemas and types to shared/api-contract.ts. Run H1 and document Nominatim's usage policy and Open-Meteo's non-commercial free endpoint in the README's External data section. Run npm test and npm run build.
 ```
 
 ---

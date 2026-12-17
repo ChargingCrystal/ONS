@@ -66,6 +66,8 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `GET /api/location` | Bearer | — | `200` with `partners`, `distanceKm`, and `midpoint`. Unavailable derived values are null. | `unauthorized`, `internal` |
 | `PUT /api/location` | Bearer | JSON numbers `lat` (`−90` to `90`) and `lon` (`−180` to `180`) | `200` with the saved location row. The API validates the original ranges, then rounds both inputs to two decimal places using `roundCoordinate` from `shared/location-precision.ts`. Migration `012` rounds existing locations and enforces the precision on direct database writes. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/location` | Bearer | — | `204`, including when the caller has no saved location | `unauthorized`, `internal` |
+| `GET /api/geocode` | Bearer | Query `q`, 1–160 characters after trimming | `200` with `results`, up to five `{label, lat, lon}` objects rounded to two decimal places | `validation_failed`, `unauthorized`, `rate_limited`, `upstream_unavailable`, `internal` |
+| `GET /api/weather` | Bearer | — | `200` with `members` in space slot order. Each has a `userId` and either `weather` with `temperatureC` and `weatherCode`, or `weather: null`. Unpaired callers receive an empty array. | `validation_failed`, `unauthorized`, `upstream_unavailable`, `internal` |
 | `GET /api/dashboard` | Bearer | — | `200` with `serverTime`, `nextMeeting`, twelve UTC `datesByMonth` totals, historical `categoriesByMonth`, twelve UTC `meetingDaysByMonth` counts, and nullable `averageDaysBetweenMeetings` | `unauthorized`, `internal` |
 | `GET /api/photos` | Bearer | Optional `offset` | `200` with up to 30 confirmed photos newest first. Each includes metadata, a five-minute signed URL when available, and a `reactions` array. | `validation_failed`, `no_space`, `unauthorized`, `internal` |
 | `POST /api/photos/upload-url` | Bearer | JSON `mime` and `size` in bytes, up to 5 MiB | `200` with `uploadId`, `path`, `signedUrl`, and `token` while the space accepts uploads | `validation_failed`, `quota_exceeded`, `no_space`, `space_deleting`, `unauthorized`, `internal` |
@@ -74,6 +76,27 @@ Send `Authorization: Bearer <access_token>` on authenticated routes and `Accept:
 | `DELETE /api/photos/:name` | Bearer | UUID `name` from the gallery | `204` when a confirmed photo is removed | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 | `PUT /api/photos/:name/reaction` | Bearer | Gallery UUID `name` and JSON `reaction` set to `heart`, `laugh`, `wow`, `sad`, or `thumbs_up` | `204` after setting or replacing the caller's reaction | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
 | `DELETE /api/photos/:name/reaction` | Bearer | Gallery UUID `name` | `204` after removing the caller's own reaction, including when a visible photo has no reaction from that caller | `validation_failed`, `not_found`, `no_space`, `unauthorized`, `internal` |
+
+### External data
+
+Submit place searches explicitly with `GET /api/geocode?q=Berlin`. A response can contain `{"results":[{"label":"Berlin, Deutschland","lat":52.52,"lon":13.40}]}`. A successful search with no matches returns `{"results":[]}`. Nitro calls Nominatim with `format=jsonv2`, `limit=5`, and the Ons User-Agent. Its Supabase cache keeps successful results for up to 24 hours per caller. A shared database permit keeps public Nominatim traffic to at most one request per second across app instances. A busy permit returns `429 rate_limited` with `Retry-After`.
+
+For the public Nominatim service, search on explicit submission only. Avoid autocomplete, background or bulk lookups, and personal or confidential search terms. Display OpenStreetMap attribution with geocoding results. Set the private Vercel environment variable `NUXT_NOMINATIM_SEARCH_URL=https://nominatim.openstreetmap.org/search` on the intended deployment. Deployments using the public service must share the same Supabase rate limiter. An unset URL disables upstream geocoding. The URL can be changed to another Nominatim-compatible HTTPS service without changing app code. [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/) · [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
+
+`GET /api/weather` sends only each member's saved, rounded coordinates to Open-Meteo and caches current conditions for up to ten minutes per caller. Members without a saved location have `weather: null`. This example shows a space with one saved location.
+
+```json
+{
+  "members": [
+    { "userId": "2a25f433-e77c-44ae-a120-b573c60840b0", "weather": { "temperatureC": 12.3, "weatherCode": 3 } },
+    { "userId": "b77a61bb-234e-4858-8ba1-ce08d6919af4", "weather": null }
+  ]
+}
+```
+
+Display Open-Meteo attribution with weather data. The free Open-Meteo endpoint is limited to non-commercial use and is subject to its usage quotas. [Open-Meteo terms](https://open-meteo.com/en/terms) · [Current conditions and WMO weather codes](https://open-meteo.com/en/docs)
+
+Both routes send `Cache-Control: no-store`. Provider timeouts, HTTP errors including provider `429`, and invalid provider responses return `502 upstream_unavailable`. Load weather independently of `/api/dashboard` so the dashboard works when the provider is unavailable. Apply and verify migration `014_external_data.sql` before merging the API changes.
 
 ### Photo reactions
 
@@ -240,6 +263,8 @@ To run the live isolation test, apply all migrations to a disposable local Supab
 | `quota_exceeded` | 409 | Counted Storage bytes, active unconfirmed holds, and a new 5 MiB hold would exceed the space's 50 MiB quota. |
 | `validation_failed` | 400, 405, 413, 415 | Input is invalid, the removed binary upload route was called, an upload is too large, or the media type is unsupported. |
 | `unauthorized` | 401 | The access token is missing or rejected. |
+| `rate_limited` | 429 | The geocoding permit is busy. `Retry-After` gives the minimum wait in seconds. |
+| `upstream_unavailable` | 502 | The external data provider is unavailable, timed out, or returned an invalid response. |
 | `internal` | 500, 503 | An unexpected server failure occurred or a dependency is unavailable. |
 
 A `PATCH /api/dates/not-a-uuid` request with `{"title":"Movie night"}` returns HTTP 400. The contract fields in the JSON response are:

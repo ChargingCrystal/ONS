@@ -98,6 +98,17 @@ export const locationResponseSchema = z.object({
   midpoint: z.object(coordinates).nullable(),
 })
 export const savedLocationResponseSchema = partnerLocationSchema.extend({ space_id: uuid })
+export const geocodeQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(160) })
+export const geocodeResponseSchema = z.object({
+  results: z.array(z.object({ label: z.string().min(1).max(1000), ...coordinates })).max(5),
+})
+export const currentWeatherSchema = z.object({
+  temperatureC: z.number(),
+  weatherCode: z.number().int().min(0).max(99),
+})
+export const weatherResponseSchema = z.object({
+  members: z.array(z.object({ userId: uuid, weather: currentWeatherSchema.nullable() })).max(2),
+})
 const utcMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const monthTotalSchema = z.object({
   month: utcMonth,
@@ -166,6 +177,10 @@ export type DateResponse = z.infer<typeof dateResponseSchema>
 export type DatesResponse = z.infer<typeof datesResponseSchema>
 export type LocationResponse = z.infer<typeof locationResponseSchema>
 export type SavedLocationResponse = z.infer<typeof savedLocationResponseSchema>
+export type GeocodeQuery = z.input<typeof geocodeQuerySchema>
+export type GeocodeResponse = z.infer<typeof geocodeResponseSchema>
+export type CurrentWeather = z.infer<typeof currentWeatherSchema>
+export type WeatherResponse = z.infer<typeof weatherResponseSchema>
 export type DashboardResponse = z.infer<typeof dashboardResponseSchema>
 export type DashboardWithMeetingHistoryResponse = z.infer<typeof dashboardWithMeetingHistoryResponseSchema>
 export type PhotosResponse = z.infer<typeof photosResponseSchema>
